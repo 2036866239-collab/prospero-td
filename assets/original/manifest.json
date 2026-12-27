@@ -1,0 +1,281 @@
+{
+  "project": "Warhammer 40K Horus Heresy fan 2D tower defense - Level 01 Burning of Prospero",
+  "source_root": "assets/original/",
+  "logical_resolution": [
+    1792,
+    1024
+  ],
+  "pivot_conventions": {
+    "bottom_center": "图像底边中点贴地（Godot: Sprite2D 用 centered=true, offset=(0,-h/2)，或 centered=false 后按 bottom-center 定位）",
+    "center": "图像几何中心对齐目标点/屏幕中心（Godot Sprite2D 默认 centered=true）"
+  },
+  "recommended_display_height_px_note": "高度均为逻辑分辨率 1792x1024 下的建议显示高度（像素），宽度按原图宽高比自动推算（Godot 中 scale = 建议高度 / size[1]）。",
+  "ui_icon_size_px": 44,
+  "ui_icon_note": "图标源图 64x64，建议 HUD 显示 44px（当前 src/ui/hud.gd 用 40px 亦可，缩放到 40-48px 均清晰）。",
+  "style": "Kingdom Rush 式手绘卡通：粗黑描边、Q 版比例、高饱和；千子守方=金红+青色灵能，太空野狼攻方=冰蓝+银灰狼皮。",
+  "generated": "2026-12-26",
+  "excluded_from_manifest": [
+    "sprites/_contact_sheet.png（旧单位预览拼图，非游戏资产）",
+    "sprites/_new_assets_preview.png（本批 UI/弹道/特效/重画塔立绘的预览拼图，非游戏资产）",
+    "sprites/_magnus_preview.png（马格努斯立绘预览拼图，非游戏资产）",
+    "comic/*.png（剧情过场分镜图，不属于本 manifest 的六类游戏内精灵）",
+    "raw/*_raw_magenta.png（未抠图洋红底原图）",
+    "raw/tower_ts_sorcerer_with_pedestal.png、raw/tower_ts_rubric_marine_with_pedestal.png（重画前的带底座旧塔立绘备份）",
+    "level01_map_meta.json（地图数据，非图片）"
+  ],
+  "assets": [
+    {
+      "path": "backgrounds/bg_level01_prospero_siege.png",
+      "type": "background",
+      "size": [
+        1792,
+        1024
+      ],
+      "pivot": "center",
+      "recommended_display_height_px": 1024,
+      "notes": "第一关俯视战场地图 1792x1024：右上千子金色城市 Tizca（城门/金字塔/大火），左下冰原海岸+长船+空降舱，中间土路通城门，路上已画好 7 个金色圆台塔位。全屏展示（逻辑分辨率 1792x1024），塔与敌人坐标见 level01_map_meta.json。"
+    },
+    {
+      "path": "backgrounds/banner_title_prospero.png",
+      "type": "background",
+      "size": [
+        1792,
+        1024
+      ],
+      "pivot": "center",
+      "recommended_display_height_px": 1024,
+      "notes": "标题画面主视觉 1792x1024：太空野狼冲锋 + 千子巫师在城墙放灵能火焰，上方天空较空可叠标题文字。全屏展示。"
+    },
+    {
+      "path": "backgrounds/bg_level01_prospero_siege_v2.png",
+      "type": "background",
+      "size": [
+        1792,
+        1024
+      ],
+      "pivot": "center",
+      "recommended_display_height_px": 1024,
+      "notes": "第一关地图 v2（按用户拍板重画）：北侧新增第二条入口支路（左上角→中下汇流点→原主路→右上城门），原中上 plinth 改成大型『金字塔圣所』固定特殊塔位（发光符文+火盆，中心约 910,360，半径约 95）；常规金色圆台塔位为 6 个。坐标/路径见 level01_map_meta_v2.json，波次与特殊塔规则见 level01_design.json。旧版 v1 图保留作回退。"
+    },
+    {
+      "path": "sprites/enemy_sw_blood_claw.png",
+      "type": "enemy",
+      "size": [
+        959,
+        793
+      ],
+      "pivot": "bottom_center",
+      "recommended_display_height_px": 110,
+      "notes": "太空野狼·血爪（近战小兵）：冰蓝动力甲+狼皮+冰霜链锯剑，朝右冲锋。底边中点贴地；向左走用 flip_h。"
+    },
+    {
+      "path": "sprites/enemy_sw_thunderwolf_rider.png",
+      "type": "enemy",
+      "size": [
+        909,
+        934
+      ],
+      "pivot": "bottom_center",
+      "recommended_display_height_px": 120,
+      "notes": "太空野狼·雷霆狼骑兵（快速单位）：骑巨狼冲锋，举冰霜战斧。底边中点贴地；建议略微偏快移动速度。"
+    },
+    {
+      "path": "sprites/enemy_sw_wolf_guard_terminator.png",
+      "type": "enemy",
+      "size": [
+        1012,
+        827
+      ],
+      "pivot": "bottom_center",
+      "recommended_display_height_px": 130,
+      "notes": "太空野狼·狼卫终结者（重装/精英）：狼头盾+雷锤，血厚走得慢。底边中点贴地。若后续新增 Boss 立绘，建议显示高度 170。"
+    },
+    {
+      "path": "sprites/magnus_sitting.png",
+      "type": "enemy",
+      "size": [
+        989,
+        1238
+      ],
+      "pivot": "bottom_center",
+      "recommended_display_height_px": 170,
+      "notes": "Boss 过场立绘：红发赤须的马格努斯坐于石台，金色角盔+红金甲+法杖；用于 Boss 登场/剧情对话，非战斗小兵贴图（自带石座，不叠塔位圆台）。"
+    },
+    {
+      "path": "sprites/magnus_awakened.png",
+      "type": "enemy",
+      "size": [
+        1002,
+        1265
+      ],
+      "pivot": "bottom_center",
+      "recommended_display_height_px": 170,
+      "notes": "Boss 战斗形态马格努斯（觉醒）：双掌蓝白灵能火焰+金色闪电，红发飘散，站立无底座；底边中点贴地，作最终 Boss 敌人单位（Boss 类建议显示高度 170）。"
+    },
+    {
+      "path": "sprites/tower_ts_sorcerer.png",
+      "type": "tower",
+      "size": [
+        745,
+        960
+      ],
+      "pivot": "bottom_center",
+      "recommended_display_height_px": 165,
+      "notes": "千子·巫师塔（已重画去底座）：红金动力甲巫师，右手托蓝紫灵能火焰，左手持弯刀法杖；人物直接站在地面（无圆台），贴到地图已有金色圆台塔位上不会出现双层底座。底边中点贴地。攻击弹道建议用 projectiles/plasma_orb.png 或 fx/explosion_arcane.png。"
+    },
+    {
+      "path": "sprites/tower_ts_rubric_marine.png",
+      "type": "tower",
+      "size": [
+        816,
+        960
+      ],
+      "pivot": "bottom_center",
+      "recommended_display_height_px": 160,
+      "notes": "千子·红字战士塔（已重画去底座）：符文动力甲红字战士+爆弹枪+弯刀+青色尘埃；人物直接站在地面（无圆台），可叠在地图金色圆台塔位上。底边中点贴地。攻击弹道建议用 projectiles/bolt_arcane.png。"
+    },
+    {
+      "path": "sprites/tower_ts_pyramid_nexus.png",
+      "type": "tower",
+      "size": [
+        771,
+        929
+      ],
+      "pivot": "bottom_center",
+      "recommended_display_height_px": 170,
+      "notes": "千子·金字塔奥术塔（高级塔，保留原版，自带阶梯金字塔与火盆基座）：金色金字塔+悬浮青色水晶+符文环。底边中点贴地。可向相邻塔位放 nova_ring.png 新星光环。"
+    },
+    {
+      "path": "projectiles/bolt_arcane.png",
+      "type": "projectile",
+      "size": [
+        96,
+        96
+      ],
+      "pivot": "center",
+      "recommended_display_height_px": 32,
+      "notes": "灵能爆弹/奥术能量弹：白色炽热弹头+青蓝火焰拖尾，朝右飞行，中心亮、外圈亮青描边；纯 glow 透明（无黑描边），适合叠加/平铺。居中旋转即可朝向目标；96x96 方图，四周留有透明余量。"
+    },
+    {
+      "path": "projectiles/plasma_orb.png",
+      "type": "projectile",
+      "size": [
+        160,
+        160
+      ],
+      "pivot": "center",
+      "recommended_display_height_px": 36,
+      "notes": "青蓝色等离子能量球：白热核心+青色等离子旋涡+左侧短拖尾+外圈光晕；球体主体居中，适合缓慢飞行的范围伤害弹。"
+    },
+    {
+      "path": "fx/explosion_arcane.png",
+      "type": "fx",
+      "size": [
+        256,
+        256
+      ],
+      "pivot": "center",
+      "recommended_display_height_px": 120,
+      "notes": "灵能爆炸爆裂特效：白青爆心+放射状青色火焰+蓝色冲击环+能量碎屑，爆裂中心居中；可做命中/击杀粒子帧或 3-4 帧缩放闪烁动画（scale 0.4→1.0 同时 modulate.a 1→0）。"
+    },
+    {
+      "path": "fx/nova_ring.png",
+      "type": "fx",
+      "size": [
+        320,
+        320
+      ],
+      "pivot": "center",
+      "recommended_display_height_px": 300,
+      "notes": "灵能新星扩散光环：空心圆环（中心全透明）+青白亮环+火焰须+漂浮晶体碎屑；圆环同心居中，直接以中心为原点放大/淡出即可做新星技能（scale 0.2→1.3，modulate.a 1→0）。"
+    },
+    {
+      "path": "fx/fx_magnus_awakening_blast_alpha.png",
+      "type": "fx",
+      "size": [
+        1792,
+        1024
+      ],
+      "pivot": "center",
+      "recommended_display_height_px": 1024,
+      "notes": "全屏 1792x1024 马格努斯觉醒爆发特效（透明底 RGBA，普通混合）；居中全屏叠加后淡出。"
+    },
+    {
+      "path": "fx/fx_magnus_awakening_blast_additive.png",
+      "type": "fx",
+      "size": [
+        1792,
+        1024
+      ],
+      "pivot": "center",
+      "recommended_display_height_px": 1024,
+      "notes": "全屏 1792x1024 马格努斯觉醒爆发特效（RGB 黑底不透明，供 CanvasItemMaterial BLEND_MODE_ADD 加色混合使用）；居中全屏叠加。"
+    },
+    {
+      "path": "ui/icon_gold.png",
+      "type": "icon",
+      "size": [
+        64,
+        64
+      ],
+      "pivot": "center",
+      "recommended_display_height_px": 44,
+      "notes": "金币/金牙图标：千子金色钱币（太阳安卡纹+青色宝石+顶部金牙坠饰），粗黑描边 Q 版；用于 HUD 金币数。64x64，四周留约 4-5px 透明余量。"
+    },
+    {
+      "path": "ui/icon_lives.png",
+      "type": "icon",
+      "size": [
+        64,
+        64
+      ],
+      "pivot": "center",
+      "recommended_display_height_px": 44,
+      "notes": "生命值/城门图标：金色镶边红盾 + 千子青色荷鲁斯之眼 + 金色城门 + 白色骷髅，粗黑描边 Q 版；用于 HUD 剩余生命。64x64。"
+    },
+    {
+      "path": "ui/icon_rush.png",
+      "type": "icon",
+      "size": [
+        64,
+        64
+      ],
+      "pivot": "center",
+      "recommended_display_height_px": 44,
+      "notes": "立即开战/下一波图标：金色维京号角 + 红底金边战旗飘带 + 千子红金头盔纹，粗黑描边 Q 版；用于 HUD 提前开波按钮。64x64。"
+    },
+    {
+      "path": "sprites/enemy_sw_grey_hunter.png",
+      "type": "enemy",
+      "size": [
+        956,
+        845
+      ],
+      "pivot": "bottom_center",
+      "recommended_display_height_px": 115,
+      "notes": "太空野狼·灰猎手（远程兵）：冰蓝动力甲+狼皮+爆弹枪，朝右开火；射程内会停下与塔对射。底边中点贴地。"
+    },
+    {
+      "path": "sprites/enemy_sw_rune_priest.png",
+      "type": "enemy",
+      "size": [
+        857,
+        994
+      ],
+      "pivot": "bottom_center",
+      "recommended_display_height_px": 125,
+      "notes": "太空野狼·符文牧师（辅助兵）：深蓝符文甲+兜帽+狼头法杖，冷蓝闪电；给周围狼团加反灵能光环（降低附近灵能塔攻速），优先击杀目标。底边中点贴地。"
+    },
+    {
+      "path": "sprites/enemy_sw_leman_russ_boss.png",
+      "type": "enemy",
+      "size": [
+        977,
+        1049
+      ],
+      "pivot": "bottom_center",
+      "recommended_display_height_px": 170,
+      "notes": "太空野狼·黎曼·鲁斯（Boss，狼王原体）：白鬃长须、冰蓝重甲双狼肩+冰霜巨剑+爆弹枪；建议替换 wolf_lord 的占位立绘。底边中点贴地。"
+    }
+  ]
+}

@@ -1,0 +1,73 @@
+{
+  "units": {
+    "ts_warrior": {
+      "cell": [
+        128,
+        128
+      ],
+      "display_height": 100,
+      "frames": {
+        "idle": 4,
+        "walk": 6,
+        "attack": 4,
+        "death": 5
+      },
+      "fps": {
+        "idle": 5,
+        "walk": 10,
+        "attack": 10,
+        "death": 10
+      },
+      "anchor": "bottom_center",
+      "facing": "right",
+      "files": {
+        "idle": "ts_warrior_idle.png",
+        "walk": "ts_warrior_walk.png",
+        "attack": "ts_warrior_attack.png",
+        "death": "ts_warrior_death.png"
+      }
+    },
+    "ts_sorcerer": {
+      "cell": [
+        128,
+        128
+      ],
+      "display_height": 100,
+      "frames": {
+        "idle": 4,
+        "attack": 4
+      },
+      "fps": {
+        "idle": 5,
+        "attack": 10
+      },
+      "anchor": "bottom_center",
+      "facing": "right",
+      "files": {
+        "idle": "ts_sorcerer_idle.png",
+        "attack": "ts_sorcerer_attack.png"
+      }
+    },
+    "ts_gunner": {
+      "cell": [
+        128,
+        128
+      ],
+      "display_height": 100,
+      "frames": {
+        "idle": 4,
+        "attack": 4
+      },
+      "fps": {
+        "idle": 5,
+        "attack": 10
+      },
+      "anchor": "bottom_center",
+      "facing": "right",
+      "files": {
+        "idle": "ts_gunner_idle.png",
+        "attack": "ts_gunner_attack.png"
+      }
+    }
+  }
+}

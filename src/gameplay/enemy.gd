@@ -1,0 +1,474 @@
+class_name Enemy
+extends Node2D
+## 敌人基类：沿 Path2D 的曲线行进，支持物理/能量减伤、灼烧/减速状态。
+## 视觉（v3）：优先使用 assets/original/anim/<id>_{idle,walk,attack,death}.png 序列帧（AnimatedSprite2D，
+## 帧信息来自 anim/_anim_manifest.json → EnemyData.anim）；缺动画时回退到单帧立绘 + 程序化起伏。
+## 反馈：受击闪白 0.08s、伤害飘字、击杀金币飘字、死亡动画/淡出、脚影。
+## 同伴列表用静态数组 Enemy.active 维护。
+
+const SHADOW_COLOR := Color(0.0, 0.0, 0.0, 0.28)
+const HIT_FLASH_TIME := 0.08
+const DEATH_FADE_TIME := 0.22
+const FX_EXPLOSION := "res://assets/original/fx/explosion_arcane.png"
+const ANIM_DIR := "res://assets/original/anim/"
+
+## 所有存活的 Enemy 实例（_ready 加入，_exit_tree 移除）。用 is_instance_valid 兜底。
+static var active: Array[Enemy] = []
+
+var data: EnemyData
+var path: Path2D
+var hp: float = 1.0
+var max_hp: float = 1.0
+var gold_reward: int = 0
+
+var _distance := 0.0
+var _path_length := 1.0
+var _dead := false
+var _sprite: Sprite2D          # 单帧回退立绘（无动画时）
+var _anim: AnimatedSprite2D    # 序列帧动画（有 anim 素材时）
+var _use_anim := false
+var _sprite_base_pos := Vector2.ZERO
+var _facing := 1.0
+var _death_duration := DEATH_FADE_TIME
+var _attack_anim_left := 0.0
+
+var _burn_dps := 0.0
+var _burn_left := 0.0
+var _slow_mult := 1.0
+var _slow_left := 0.0
+var _haste_mult := 1.0
+var _pack_boost := 1.0
+var _pack_timer := 0.0
+
+var _flash_left := 0.0
+var _death_fade := -1.0
+var _bob_t := 0.0
+var _dmg_accum := 0.0          # 累计未弹出的伤害数字（每 0.32s 合并弹一次，避免高攻速叠屏）
+var _dmg_type: Combat.DamageType = Combat.DamageType.PHYSICAL
+var _dmg_text_timer := 0.0
+var _hp_show_left := 0.0       # 受伤后血条只显示 2 秒
+
+# 兵营士兵阻挡
+var _blocked := false
+var _melee_cd := 0.0
+
+# 灰猎手对射
+var _shooting := false
+var _shoot_left := 0.0
+var _shot_fired := false
+var _shoot_cd := 0.0
+var _shoot_target: Tower = null
+
+## 统一生成入口：按 EnemyData.enemy_script 决定实例类，入树并广播 enemy_spawned
+static func spawn(enemy_data: EnemyData, enemy_path: Path2D, hp_multiplier: float, parent: Node) -> Enemy:
+	if enemy_data == null or enemy_path == null or parent == null:
+		return null
+	var script: Script = enemy_data.enemy_script if enemy_data.enemy_script != null else Enemy
+	var e: Enemy = script.new()
+	e.setup(enemy_data, enemy_path, hp_multiplier)
+	parent.add_child(e)
+	EventBus.enemy_spawned.emit(e)
+	return e
+
+func setup(enemy_data: EnemyData, enemy_path: Path2D, hp_multiplier: float = 1.0) -> void:
+	data = enemy_data
+	path = enemy_path
+	max_hp = data.max_hp * hp_multiplier
+	hp = max_hp
+	gold_reward = data.gold_reward
+	_path_length = maxf(path.curve.get_baked_length(), 1.0)
+	_distance = 0.0
+	_dead = false
+	_build_visual()
+	position = path.to_global(path.curve.sample_baked(0.0))
+
+func _ready() -> void:
+	active.append(self)
+	add_to_group("enemies")
+	queue_redraw()
+
+func _exit_tree() -> void:
+	active.erase(self)
+
+# ---------------------------------------------------------------- 视觉构建
+
+func _build_visual() -> void:
+	# 1) 优先序列帧动画
+	if not data.anim.is_empty():
+		_build_anim_visual()
+		if _anim != null:
+			_use_anim = true
+			return
+	# 2) 回退：单帧立绘
+	if data.sprite == null:
+		return
+	_sprite = Sprite2D.new()
+	_sprite.texture = data.sprite
+	var s := data.display_height / float(maxi(data.sprite.get_height(), 1))
+	_sprite.scale = Vector2(s, s)
+	_sprite_base_pos = Vector2(0, -data.display_height * 0.5)
+	_sprite.position = _sprite_base_pos
+	_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	add_child(_sprite)
+
+func _build_anim_visual() -> void:
+	var cell: Array = data.anim.get("cell", [128, 128])
+	var cw := int(cell[0])
+	var ch := int(cell[1])
+	var frames: Dictionary = data.anim.get("frames", {})
+	var fps_map: Dictionary = data.anim.get("fps", {})
+	var sf := SpriteFrames.new()
+	if sf.has_animation("default"):
+		sf.remove_animation("default")
+	var any := false
+	for state in ["idle", "walk", "attack", "death"]:
+		var tex_path := "%s%s_%s.png" % [ANIM_DIR, String(data.id), state]
+		if not ResourceLoader.exists(tex_path):
+			continue
+		var tex := load(tex_path) as Texture2D
+		if tex == null:
+			continue
+		var count := int(frames.get(state, maxi(int(round(float(tex.get_width()) / float(maxi(cw, 1)))), 1)))
+		sf.add_animation(state)
+		sf.set_animation_speed(state, float(fps_map.get(state, 10.0)))
+		sf.set_animation_loop(state, state == "idle" or state == "walk")
+		for i in count:
+			var at := AtlasTexture.new()
+			at.atlas = tex
+			at.region = Rect2(i * cw, 0, cw, ch)
+			sf.add_frame(state, at)
+		any = true
+	if not any:
+		return
+	_anim = AnimatedSprite2D.new()
+	_anim.sprite_frames = sf
+	_anim.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	var s := data.display_height / float(maxi(ch, 1))
+	_anim.scale = Vector2(s, s)
+	_anim.position = Vector2(0, -data.display_height * 0.5)
+	var names := sf.get_animation_names()
+	_anim.animation = "walk" if sf.has_animation("walk") else String(names[0])
+	_anim.play(_anim.animation)
+	add_child(_anim)
+	if frames.has("death"):
+		var fps_death := maxf(float(fps_map.get("death", 10.0)), 1.0)
+		_death_duration = maxf(float(frames["death"]) / fps_death, 0.25)
+
+func _set_anim(state: String) -> void:
+	if _anim == null or not _anim.sprite_frames.has_animation(state):
+		return
+	if _anim.animation == state and _anim.is_playing():
+		return
+	_anim.play(state)
+
+## 外部触发一次性"攻击/施法"动作（如 Boss 冰霜吐息、二阶段咆哮），duration 秒后自动回到行走
+func trigger_attack_anim(duration := 0.8) -> void:
+	_attack_anim_left = maxf(duration, 0.2)
+	_set_anim("attack")
+
+## 立即把敌人放到路径上的指定距离处（Boss 召唤的狼骑用）
+func place_at_distance(d: float) -> void:
+	_distance = clampf(d, 0.0, maxf(_path_length - 1.0, 0.0))
+	position = path.to_global(path.curve.sample_baked(_distance))
+
+func is_alive() -> bool:
+	return not _dead
+
+## 沿路径的已行进进度（0~1，按本路总长归一化）。用于跨 lane 比较"谁最靠近终点"，避免路程长的路天然优先
+func progress() -> float:
+	return _distance / maxf(_path_length, 1.0)
+
+# ---------------------------------------------------------------- 每帧
+
+func _process(delta: float) -> void:
+	if _dead:
+		_update_death(delta)
+		return
+
+	if _flash_left > 0.0:
+		_flash_left -= delta
+		if _flash_left <= 0.0:
+			_apply_tint()
+
+	if _hp_show_left > 0.0:
+		_hp_show_left -= delta
+		if _hp_show_left <= 0.0:
+			queue_redraw()
+	if _dmg_accum > 0.0:
+		_dmg_text_timer -= delta
+		if _dmg_text_timer <= 0.0:
+			_dmg_text_timer = 0.32
+			_spawn_damage_text(_dmg_accum, _dmg_type)
+			_dmg_accum = 0.0
+
+	if _attack_anim_left > 0.0:
+		_attack_anim_left -= delta
+		if _attack_anim_left <= 0.0 and not _shooting:
+			_set_anim("walk")
+
+	# 减速
+	if _slow_left > 0.0:
+		_slow_left -= delta
+		if _slow_left <= 0.0:
+			_slow_mult = 1.0
+
+	# 灼烧（持续真实伤害，不走保底）
+	if _burn_left > 0.0:
+		var step := minf(delta, _burn_left)
+		_burn_left -= delta
+		apply_damage(_burn_dps * step, Combat.DamageType.TRUE, null, 0.0)
+		if _burn_left <= 0.0:
+			_burn_dps = 0.0
+		if _dead:
+			return
+
+	# 血爪 · 群狼本能：同屏血爪 >= 8 只时移速 +15%（每 0.25s 统计一次）
+	if data.id == &"blood_claw":
+		_pack_timer -= delta
+		if _pack_timer <= 0.0:
+			_pack_timer = 0.25
+			var n := 0
+			for e in active:
+				if is_instance_valid(e) and e.is_alive() and e.data.id == &"blood_claw":
+					n += 1
+			_pack_boost = 1.15 if n >= 8 else 1.0
+
+	# 兵营士兵阻挡：贴着存活士兵则停下近战；不可阻挡的敌人（狼骑/鲁斯）直接穿过
+	if data.can_be_blocked:
+		var soldier := _find_blocking_soldier()
+		if soldier != null:
+			_blocked = true
+			_melee_cd -= delta
+			if _attack_anim_left <= 0.0:
+				_set_anim("attack")
+			if _melee_cd <= 0.0:
+				_melee_cd = 1.15
+				soldier.take_damage(maxf(data.melee_damage, 3.0))
+			_update_bob_stop(delta)
+			return
+	if _blocked:
+		_blocked = false
+		_melee_cd = 0.35
+		_attack_anim_left = 0.0
+		if not _shooting:
+			_set_anim("walk")
+
+	# 灰猎手 · 远程对射：进入最近塔射程内停下射击，再继续前进
+	if data.ranged_range > 0.0 and _update_ranged(delta):
+		_update_bob_stop(delta)
+		return
+
+	_distance += data.move_speed * _slow_mult * _haste_mult * _pack_boost * delta
+	if _distance >= _path_length:
+		_leak()
+		return
+
+	var pos: Vector2 = path.to_global(path.curve.sample_baked(_distance))
+	var ahead: Vector2 = path.to_global(path.curve.sample_baked(minf(_distance + 3.0, _path_length)))
+	var dx := ahead.x - pos.x
+	if absf(dx) > 0.01:
+		_facing = signf(dx)
+		if _sprite != null:
+			_sprite.flip_h = _facing < 0.0
+		if _anim != null:
+			_anim.flip_h = _facing < 0.0
+	position = pos
+	if _attack_anim_left <= 0.0 and not _shooting:
+		_set_anim("walk")
+	_update_bob_move(delta)
+
+# ---------------------------------------------------------------- 视觉小动作（仅单帧回退时用）
+
+func _update_bob_move(delta: float) -> void:
+	if _sprite == null or data.is_boss:
+		return
+	_bob_t += delta * (4.0 + data.move_speed * 0.05)
+	_sprite.position = _sprite_base_pos + Vector2(0.0, -absf(sin(_bob_t)) * 3.5)
+
+func _update_bob_stop(delta: float) -> void:
+	if _sprite == null:
+		return
+	_bob_t += delta * 2.0
+	_sprite.position = _sprite_base_pos + Vector2(0.0, sin(_bob_t * 6.0) * 1.2)
+
+func _apply_tint() -> void:
+	var node: CanvasItem = _anim if _anim != null else _sprite
+	if node == null:
+		return
+	if _flash_left > 0.0:
+		node.self_modulate = Color(3.2, 3.2, 3.2)
+	else:
+		node.self_modulate = Color.WHITE
+
+func _find_blocking_soldier() -> BarracksSoldier:
+	for s in BarracksSoldier.active:
+		if not is_instance_valid(s) or not s.is_alive_unit():
+			continue
+		if s.global_position.distance_to(global_position) <= BarracksSoldier.BLOCK_RADIUS:
+			return s
+	return null
+
+# ---------------------------------------------------------------- 灰猎手对射
+
+## 返回 true 表示正在站定射击（本帧不前进）
+func _update_ranged(delta: float) -> bool:
+	_shoot_cd = maxf(_shoot_cd - delta, 0.0)
+	if _shooting:
+		_shoot_left -= delta
+		if not _shot_fired and _shoot_left <= 0.85:
+			_shot_fired = true
+			_fire_debuff_shot()
+		if _shoot_left <= 0.0:
+			_shooting = false
+			_shoot_cd = 2.6
+			_shoot_target = null
+			if _attack_anim_left <= 0.0:
+				_set_anim("walk")
+		return true
+	if _shoot_cd > 0.0:
+		return false
+	var t := _nearest_tower(data.ranged_range)
+	if t == null:
+		return false
+	_shooting = true
+	_shoot_left = 1.35
+	_shot_fired = false
+	_shoot_target = t
+	_set_anim("attack")
+	return true
+
+func _nearest_tower(max_range: float) -> Tower:
+	var best: Tower = null
+	var best_d := max_range
+	for t in get_tree().get_nodes_in_group("towers"):
+		if not is_instance_valid(t):
+			continue
+		var d := global_position.distance_to(t.global_position)
+		if d <= best_d:
+			best_d = d
+			best = t
+	return best
+
+func _fire_debuff_shot() -> void:
+	if not is_instance_valid(_shoot_target):
+		return
+	_shoot_target.apply_rate_debuff(0.75, 3.0)
+	var fx_root := get_tree().get_first_node_in_group("fx_layer")
+	if fx_root != null:
+		Fx.burst(fx_root, FX_EXPLOSION, _shoot_target.global_position + Vector2(0, -60.0), 70.0, 0.2, 0.6, 1.1)
+		FloatingText.spawn(fx_root, "-25% 攻速", _shoot_target.global_position + Vector2(0, -130.0), Color(0.65, 0.92, 1.0), 20, 34.0, 0.8)
+
+# ---------------------------------------------------------------- 伤害 / 状态
+
+func apply_damage(amount: float, type: Combat.DamageType, _source, min_damage := 1.0) -> void:
+	if _dead:
+		return
+	var dealt := Combat.resolve(amount, type, data.armor, data.energy_resist, min_damage)
+	hp -= dealt
+	if dealt >= 0.5:
+		_flash_left = HIT_FLASH_TIME
+		_apply_tint()
+		_dmg_accum += dealt
+		_dmg_type = type
+		if _dmg_text_timer <= 0.0:
+			_dmg_text_timer = 0.32
+		_hp_show_left = 2.0
+	queue_redraw()
+	if hp <= 0.0:
+		_die()
+
+func _spawn_damage_text(dealt: float, type: Combat.DamageType) -> void:
+	var fx_root := get_tree().get_first_node_in_group("fx_layer")
+	if fx_root == null:
+		return
+	var color := Color(1.0, 0.92, 0.6)
+	match type:
+		Combat.DamageType.ENERGY:
+			color = Color(0.55, 0.95, 1.0)
+		Combat.DamageType.TRUE:
+			color = Color(1.0, 0.62, 0.3)
+	if dealt < 0.5:
+		return
+	var pos := global_position + Vector2(randf_range(-14.0, 14.0), -data.display_height * 0.86)
+	FloatingText.spawn(fx_root, str(int(round(dealt))), pos, color, 19, 34.0, 0.5)
+
+## 灼烧（持续真实伤害），取较高值刷新
+func apply_burn(dps: float, duration: float) -> void:
+	_burn_dps = maxf(_burn_dps, dps)
+	_burn_left = maxf(_burn_left, duration)
+
+## 减速（移动速度乘 factor，0~1）。较弱的效果不会延长已有更强效果的时长。
+func apply_slow(factor: float, duration: float) -> void:
+	var f := clampf(factor, 0.1, 1.0)
+	if _slow_left <= 0.0 or f < _slow_mult - 0.001:
+		_slow_mult = f
+		_slow_left = duration
+	elif is_equal_approx(f, _slow_mult):
+		_slow_left = maxf(_slow_left, duration)
+
+func _die() -> void:
+	if _dead:
+		return
+	_dead = true
+	EventBus.enemy_died.emit(self, gold_reward)
+	if gold_reward > 0:
+		var fx_root := get_tree().get_first_node_in_group("fx_layer")
+		if fx_root != null:
+			FloatingText.spawn(fx_root, "+%d" % gold_reward, global_position + Vector2(0, -data.display_height * 0.95),
+					Color(1.0, 0.85, 0.35), 24, 44.0, 0.8)
+	if _use_anim:
+		_set_anim("death")
+		_death_fade = _death_duration + 0.05
+	else:
+		_death_fade = DEATH_FADE_TIME
+	if _sprite != null:
+		_sprite.self_modulate = Color.WHITE
+	if _anim != null:
+		_anim.self_modulate = Color.WHITE
+
+func _update_death(delta: float) -> void:
+	if _death_fade < 0.0:
+		return
+	_death_fade -= delta
+	var fade_window := 0.15 if _use_anim else DEATH_FADE_TIME
+	modulate.a = clampf(_death_fade / fade_window, 0.0, 1.0)
+	if not _use_anim:
+		scale = Vector2.ONE * (0.86 + 0.14 * clampf(_death_fade / DEATH_FADE_TIME, 0.0, 1.0))
+	if _death_fade <= 0.0:
+		_death_fade = -1.0
+		queue_free()
+
+func _leak() -> void:
+	if _dead:
+		return
+	_dead = true
+	EventBus.enemy_leaked.emit(self, data.lives_cost)
+	queue_free()
+
+## 静默移除（原体觉醒清场用：不给金币、不计入击杀）
+func despawn_silently() -> void:
+	if _dead:
+		return
+	_dead = true
+	queue_free()
+
+func _draw() -> void:
+	# 脚影（飞行单位影子更小更低）
+	if data.is_flying:
+		draw_set_transform(Vector2(0.0, 10.0), 0.0, Vector2(0.78, 0.22))
+		draw_circle(Vector2.ZERO, data.display_height * 0.30, Color(0.0, 0.0, 0.0, 0.24))
+	else:
+		draw_set_transform(Vector2(0.0, -2.0), 0.0, Vector2(1.0, 0.32))
+		draw_circle(Vector2.ZERO, data.display_height * 0.30, SHADOW_COLOR)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	# 贴图缺失时的占位身体
+	if _sprite == null and _anim == null:
+		draw_circle(Vector2(0, -data.display_height * 0.4), 26.0, Color(0.85, 0.25, 0.2))
+	# 血条：Boss 常显；普通敌人只在近期受伤（2s）内显示，减少叠屏
+	if data.is_boss or (_hp_show_left > 0.0 and hp < max_hp):
+		var w := 72.0 if data.is_boss else 50.0
+		var bh := 9.0 if data.is_boss else 7.0
+		var top := -data.display_height - 12.0
+		var ratio := clampf(hp / maxf(max_hp, 1.0), 0.0, 1.0)
+		draw_rect(Rect2(-w * 0.5 - 1.5, top - 1.5, w + 3.0, bh + 3.0), Color(0.05, 0.03, 0.02, 0.85))
+		draw_rect(Rect2(-w * 0.5, top, w * ratio, bh), Color(0.95, 0.75, 0.2) if data.is_boss else Color(0.85, 0.22, 0.18))

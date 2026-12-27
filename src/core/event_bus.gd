@@ -1,0 +1,50 @@
+extends Node
+## 全局事件总线（Autoload）。
+## 约定：系统之间不互相持有节点引用，只通过这里的信号通信。
+## 命名规则：陈述式 = 系统广播的状态变化；*_requested = UI/输入发出的玩家意图。
+## 注意：连接 EventBus 必须用成员方法（不要用捕获 self 的 lambda），否则场景重载后旧 lambda 会残留。
+
+# --- 经济 / 城门 ---
+signal gold_changed(gold: int)
+signal gate_changed(gate_hp: int)
+signal gate_depleted
+
+# --- 战斗 ---
+signal enemy_spawned(enemy)
+signal enemy_died(enemy, reward: int)
+signal enemy_leaked(enemy, lives_cost: int)
+signal tower_built(tower)
+signal tower_upgraded(tower)
+signal tower_sold(tower, refund: int)
+signal tower_frozen(tower)              ## 塔被 Boss 冰封
+signal tower_thaw_changed(tower)        ## 解冻连点进度变化
+signal tower_destroyed(tower)           ## 预留（目前没有塔会被摧毁）
+signal sanctuary_fired(target)          ## 圣所光柱发射
+signal sanctuary_state_changed(ready: bool)
+
+# --- 波次 / 流程 ---
+signal wave_started(index: int, total: int, title: String)
+signal wave_cleared(index: int)
+signal lane_unlocked(lane_name: String)
+signal wave_prep_tick(seconds_left: float, rush_bonus: int)
+signal awakening_changed(value: float, max_value: float)
+signal awakening_full
+signal awakening_started
+signal cutscene_line(text: String)   ## 演出字幕
+signal victory
+signal defeat
+signal hint_requested(text: String)     ## 轻提示（toast）
+
+# --- 鼠标选择 ---
+signal slot_clicked(slot)
+signal tower_clicked(tower)
+signal ground_clicked
+signal selection_changed(kind: String, target)
+
+# --- 玩家意图 ---
+signal build_requested(tower_data)
+signal upgrade_requested
+signal sell_requested
+signal next_wave_requested
+signal speed_requested(multiplier: float)
+signal deselect_requested

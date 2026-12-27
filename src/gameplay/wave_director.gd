@@ -1,0 +1,120 @@
+class_name WaveDirector
+extends Node
+## 波次调度：按 WaveData 的时间表生成敌人（每组带 lane → path_index）；管理准备/间隔倒计时、
+## 提前开战奖励、入口解锁广播、清场判定（只统计本波存活的敌人，含 Boss 召唤物）。
+## 状态机：IDLE → PREP → ACTIVE → BETWEEN → ACTIVE ... → DONE
+
+enum State { IDLE, PREP, ACTIVE, BETWEEN, DONE }
+
+var waves: Array[WaveData] = []
+var enemy_parent: Node2D
+var paths: Array[Path2D] = []
+var first_delay := 12.0
+var between_delay := 8.0
+var rush_bonus := 15
+
+var state: State = State.IDLE
+
+var _wave_index := -1
+var _spawn_queue: Array[Dictionary] = []   # {t: float, group: WaveGroup}，按 t 升序
+var _spawn_elapsed := 0.0
+var _countdown := 0.0
+var _tracked: Array[Enemy] = []            # 本波出现的所有敌人（含 Boss 召唤物，通过 enemy_spawned 收集）
+
+func _ready() -> void:
+	EventBus.enemy_spawned.connect(_on_enemy_spawned)
+
+func _on_enemy_spawned(enemy) -> void:
+	if enemy is Enemy and not _tracked.has(enemy) and state == State.ACTIVE:
+		_tracked.append(enemy)
+
+func setup(p_waves: Array[WaveData], p_enemy_parent: Node2D, p_paths: Array[Path2D],
+		p_first_delay: float, p_between_delay: float, p_rush_bonus: int) -> void:
+	waves = p_waves
+	enemy_parent = p_enemy_parent
+	paths = p_paths
+	first_delay = p_first_delay
+	between_delay = p_between_delay
+	rush_bonus = p_rush_bonus
+	_wave_index = -1
+	_spawn_queue.clear()
+	_tracked.clear()
+	_countdown = first_delay
+	if waves.is_empty():
+		state = State.DONE
+		EventBus.victory.emit.call_deferred()
+	else:
+		state = State.PREP
+
+func wave_index() -> int:
+	return _wave_index
+
+func total_waves() -> int:
+	return waves.size()
+
+## 玩家请求立即开战。成功则返回奖励金币，否则返回 0。
+func request_start_now() -> int:
+	if state == State.PREP or state == State.BETWEEN:
+		start_next_wave()
+		return rush_bonus
+	return 0
+
+func start_next_wave() -> void:
+	if state != State.PREP and state != State.BETWEEN:
+		return
+	if _wave_index >= waves.size() - 1:
+		return
+	_wave_index += 1
+	var w: WaveData = waves[_wave_index]
+	_spawn_queue.clear()
+	_tracked.clear()
+	for g in w.groups:
+		if g.enemy == null or g.count <= 0:
+			continue
+		for i in g.count:
+			_spawn_queue.append({"t": g.delay + i * g.interval, "group": g})
+	_spawn_queue.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["t"]) < float(b["t"]))
+	_spawn_elapsed = 0.0
+	state = State.ACTIVE
+	EventBus.wave_started.emit(_wave_index, waves.size(), w.display_name)
+	if w.unlock_lane != "":
+		EventBus.lane_unlocked.emit(w.unlock_lane)
+
+func _process(delta: float) -> void:
+	match state:
+		State.PREP, State.BETWEEN:
+			_countdown -= delta
+			EventBus.wave_prep_tick.emit(maxf(_countdown, 0.0), rush_bonus)
+			if _countdown <= 0.0:
+				start_next_wave()
+		State.ACTIVE:
+			_spawn_elapsed += delta
+			while not _spawn_queue.is_empty() and float(_spawn_queue[0]["t"]) <= _spawn_elapsed:
+				var entry: Dictionary = _spawn_queue.pop_front()
+				_spawn_enemy(entry["group"])
+			if _spawn_queue.is_empty() and _count_alive() == 0:
+				_complete_wave()
+
+func _spawn_enemy(g: WaveGroup) -> void:
+	if enemy_parent == null or paths.is_empty() or g.enemy == null:
+		return
+	var path_index := clampi(g.path_index, 0, paths.size() - 1)
+	Enemy.spawn(g.enemy, paths[path_index], g.hp_multiplier, enemy_parent)
+
+func _count_alive() -> int:
+	var n := 0
+	for e in _tracked:
+		if is_instance_valid(e) and e.is_alive():
+			n += 1
+	return n
+
+func _complete_wave() -> void:
+	_tracked.clear()
+	EventBus.wave_cleared.emit(_wave_index)
+	if _wave_index >= waves.size() - 1:
+		state = State.DONE
+		# 最后一波的胜利不由这里发出：第 8 波清空会让觉醒条拉满，由 GameSession 在原体觉醒演出结束后发 victory，
+		# 否则结算浮层会抢在演出刚开始时盖上来
+	else:
+		state = State.BETWEEN
+		_countdown = between_delay

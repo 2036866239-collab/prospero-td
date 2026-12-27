@@ -1,0 +1,190 @@
+{
+  "note": "v4 tower buildings: hand-painted pixel style (2x nearest from 128x160 art grid; sanctuary 160x160). bottom_center anchor (building bottom touches canvas bottom, horizontally centred). emit_anchor_px = muzzle / altar / crystal-top point in canvas pixels for muzzle flash & beam origins. platform_px = centre of the standing deck in canvas pixels for ts_gunner / ts_sorcerer (sprite bottom-centre).",
+  "buildings": [
+    {
+      "path": "buildings/tower_rubric_marine_lv1.png",
+      "file": "tower_rubric_marine_lv1.png",
+      "size": [
+        256,
+        320
+      ],
+      "suggested_display_height": 220,
+      "emit_anchor_px": [
+        128,
+        24
+      ],
+      "platform_px": [
+        128,
+        154
+      ]
+    },
+    {
+      "path": "buildings/tower_rubric_marine_max.png",
+      "file": "tower_rubric_marine_max.png",
+      "size": [
+        256,
+        320
+      ],
+      "suggested_display_height": 220,
+      "emit_anchor_px": [
+        128,
+        10
+      ],
+      "platform_px": [
+        128,
+        153
+      ]
+    },
+    {
+      "path": "buildings/tower_sorcerer_lv1.png",
+      "file": "tower_sorcerer_lv1.png",
+      "size": [
+        256,
+        320
+      ],
+      "suggested_display_height": 220,
+      "emit_anchor_px": [
+        128,
+        142
+      ],
+      "platform_px": [
+        128,
+        148
+      ]
+    },
+    {
+      "path": "buildings/tower_sorcerer_max.png",
+      "file": "tower_sorcerer_max.png",
+      "size": [
+        256,
+        320
+      ],
+      "suggested_display_height": 220,
+      "emit_anchor_px": [
+        128,
+        142
+      ],
+      "platform_px": [
+        128,
+        148
+      ]
+    },
+    {
+      "path": "buildings/tower_pyramid_nexus_lv1.png",
+      "file": "tower_pyramid_nexus_lv1.png",
+      "size": [
+        256,
+        320
+      ],
+      "suggested_display_height": 220,
+      "emit_anchor_px": [
+        128,
+        52
+      ]
+    },
+    {
+      "path": "buildings/tower_pyramid_nexus_max.png",
+      "file": "tower_pyramid_nexus_max.png",
+      "size": [
+        256,
+        320
+      ],
+      "suggested_display_height": 220,
+      "emit_anchor_px": [
+        128,
+        42
+      ]
+    },
+    {
+      "path": "buildings/tower_frost_spire_lv1.png",
+      "file": "tower_frost_spire_lv1.png",
+      "size": [
+        256,
+        320
+      ],
+      "suggested_display_height": 220,
+      "emit_anchor_px": [
+        128,
+        28
+      ]
+    },
+    {
+      "path": "buildings/tower_frost_spire_max.png",
+      "file": "tower_frost_spire_max.png",
+      "size": [
+        256,
+        320
+      ],
+      "suggested_display_height": 220,
+      "emit_anchor_px": [
+        128,
+        14
+      ]
+    },
+    {
+      "path": "buildings/tower_flame_brazier_lv1.png",
+      "file": "tower_flame_brazier_lv1.png",
+      "size": [
+        256,
+        320
+      ],
+      "suggested_display_height": 220,
+      "emit_anchor_px": [
+        128,
+        120
+      ]
+    },
+    {
+      "path": "buildings/tower_flame_brazier_max.png",
+      "file": "tower_flame_brazier_max.png",
+      "size": [
+        256,
+        320
+      ],
+      "suggested_display_height": 220,
+      "emit_anchor_px": [
+        128,
+        114
+      ]
+    },
+    {
+      "path": "buildings/tower_barracks_lv1.png",
+      "file": "tower_barracks_lv1.png",
+      "size": [
+        256,
+        320
+      ],
+      "suggested_display_height": 220,
+      "emit_anchor_px": [
+        128,
+        186
+      ]
+    },
+    {
+      "path": "buildings/tower_barracks_max.png",
+      "file": "tower_barracks_max.png",
+      "size": [
+        256,
+        320
+      ],
+      "suggested_display_height": 220,
+      "emit_anchor_px": [
+        128,
+        186
+      ]
+    },
+    {
+      "path": "buildings/tower_sanctuary.png",
+      "file": "tower_sanctuary.png",
+      "size": [
+        320,
+        320
+      ],
+      "suggested_display_height": 260,
+      "emit_anchor_px": [
+        160,
+        60
+      ]
+    }
+  ]
+}

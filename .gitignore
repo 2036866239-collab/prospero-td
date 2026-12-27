@@ -1,0 +1,21 @@
+# Godot 导入缓存与编辑器状态（可再生）
+.godot/
+
+# 本机安装的编辑器/工具（体积大，不入库）
+tools/
+vibe_images/
+
+# 开发产物 / 截图 / 备份 / 废弃试验品
+dev_shots/
+dev/unused_video/
+dev/audio_orig/
+dev/comic_orig/
+dev/watermarked_orig/
+
+# 素材加工中间件（洋红底原图等，成品在 sprites/ 与 raw 备份）
+assets/original/raw/
+
+# 系统杂项
+Thumbs.db
+.DS_Store
+*.tmp
