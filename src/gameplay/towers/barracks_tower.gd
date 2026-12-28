@@ -46,12 +46,18 @@ func _on_lane_unlocked(_lane_name: String) -> void:
 ## 在【已解锁】的 lane 上采样，找离兵营最近的路径点作为集结点（避免士兵跑到还没开的路上）
 func _compute_rally() -> void:
 	var gs := get_tree().get_first_node_in_group("game_session")
+	if _scan_nearest_path(gs, true):
+		return
+	# 兜底：没有任何可用路线时不把集结点留在 (0,0)，退回全部路径里找最近的
+	_scan_nearest_path(gs, false)
+
+func _scan_nearest_path(gs: Node, only_unlocked: bool) -> bool:
 	var best_d := INF
 	for pi in level_paths.size():
 		var path := level_paths[pi]
 		if path == null or path.curve == null:
 			continue
-		if gs != null and gs.has_method("is_lane_unlocked") and not gs.is_lane_unlocked(pi):
+		if only_unlocked and gs != null and gs.has_method("is_lane_unlocked") and not gs.is_lane_unlocked(pi):
 			continue
 		var length: float = path.curve.get_baked_length()
 		var d := 0.0
@@ -67,6 +73,7 @@ func _compute_rally() -> void:
 				if t.length() > 0.01:
 					_tangent = t.normalized()
 			d += 10.0
+	return best_d < INF
 
 func _exit_tree() -> void:
 	for s in _soldiers:

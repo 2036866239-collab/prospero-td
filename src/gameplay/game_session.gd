@@ -328,7 +328,9 @@ func is_lane_unlocked(path_index: int) -> bool:
 	if path_index < 0 or path_index >= level.lane_names.size():
 		return true
 	var w := level.lane_unlock_wave[path_index] if path_index < level.lane_unlock_wave.size() else 1
-	return w <= wave_director.wave_index() + 1
+	# 开局前 wave_index() 为 -1：按「下一波 = 第 1 波」算，保证 unlock_wave=1 的主路开局即可用
+	# （否则兵营找不到任何已解锁路线，集结点会留在 (0,0)，士兵径直走向地图边缘）
+	return w <= maxi(wave_director.wave_index() + 1, 1)
 
 func _on_wave_started_log(index: int, total: int, title: String) -> void:
 	print("[wave] 第 %d/%d 波「%s」开始 (gold=%d gate=%d kill=%d awakening=%.0f)" % [
