@@ -51,14 +51,23 @@ var _kills := 0
 var _autotest := false
 static var _autotest_rounds := 0
 
-var _shake_time := 0.0
-var _shake_duration := 0.01
-var _shake_strength := 0.0
+const SHAKE_MAX_PX := 18.0        # 分层震屏叠加上限（微震 1~2px ~ 重击 6~14px，叠加 ≤ 18px）
+const SHAKE_MAX_LAYERS := 12
+# 分层震屏：[{duration, left, strength}]，多层叠加取和并夹上限；用真实时间衰减（顿帧中也能震）
+var _shakes: Array[Dictionary] = []
+var _shake_clock := 0.0
+var _last_real_usec := 0
+var _boss_intro_done := false
 var _unlocked_lanes: Dictionary = {}
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	add_to_group("game_session")
+	Feel.configure_from_args()
+	HitStop.reset()
+	HitStop.set_blocked(false)
+	HitStop.set_speed(1.0)
+	_last_real_usec = Time.get_ticks_usec()
 	level = LevelLoader.level01()
 	for i in level.lane_names.size():
 		var w := level.lane_unlock_wave[i] if i < level.lane_unlock_wave.size() else 1
@@ -108,6 +117,7 @@ func _ready() -> void:
 	EventBus.gate_depleted.connect(_on_gate_depleted)
 	EventBus.awakening_full.connect(_on_awakening_full)
 	EventBus.enemy_died.connect(_on_enemy_died_count)
+	EventBus.enemy_spawned.connect(_on_enemy_spawned_feedback)
 	EventBus.enemy_leaked.connect(_on_enemy_leaked_feedback)
 	EventBus.wave_started.connect(_on_wave_started_log)
 	EventBus.wave_cleared.connect(_on_wave_cleared_log)
@@ -122,6 +132,7 @@ func _ready() -> void:
 		_uitest()
 
 func _exit_tree() -> void:
+	HitStop.reset()
 	Engine.time_scale = 1.0
 	get_tree().paused = false
 
@@ -202,24 +213,52 @@ func _apply_magnus_sprite(path: String, display_height: float) -> void:
 # ---------------------------------------------------------------- 每帧：震屏 / 呼吸 / 悬停
 
 func _process(delta: float) -> void:
-	if _shake_time > 0.0:
-		_shake_time -= delta
-		if _shake_time > 0.0:
-			var k := _shake_time / maxf(_shake_duration, 0.01)
-			var amp := _shake_strength * k
-			world_root.position = Vector2(randf_range(-amp, amp), randf_range(-amp, amp))
-		else:
-			world_root.position = Vector2.ZERO
+	# 震屏用真实时间（unscaled）：顿帧 / 暂停中镜头仍能震动；玩法计时仍走受 time_scale 影响的 delta
+	var now := Time.get_ticks_usec()
+	var real_dt := clampf(float(now - _last_real_usec) / 1000000.0, 0.0, 0.1)
+	_last_real_usec = now
+	_update_shake(real_dt)
 	if _magnus != null and not _magnus_awake and not get_tree().paused:
 		_magnus_time += delta
 		_magnus.position.y = _magnus_base_y + sin(_magnus_time * 1.3) * 3.0
 	_update_hover()
 
+## 追加一层震屏（duration 秒，strength 逻辑像素）。多层叠加（如重击 + 漏怪）取振幅之和，夹在 ≤ 18px。
 func shake(duration: float, strength: float) -> void:
-	if duration >= _shake_time:
-		_shake_duration = maxf(duration, 0.01)
-		_shake_time = duration
-	_shake_strength = maxf(_shake_strength if _shake_time > 0.0 else 0.0, strength)
+	if duration <= 0.0 or strength <= 0.0:
+		return
+	_shakes.append({
+		"duration": duration,
+		"left": duration,
+		"strength": minf(strength, SHAKE_MAX_PX),
+	})
+	if _shakes.size() > SHAKE_MAX_LAYERS:
+		_shakes.pop_front()
+
+func _update_shake(dt: float) -> void:
+	if _shakes.is_empty():
+		if world_root != null:
+			world_root.position = Vector2.ZERO
+		return
+	_shake_clock += dt
+	var amp_sum := 0.0
+	for i in range(_shakes.size() - 1, -1, -1):
+		var s: Dictionary = _shakes[i]
+		s["left"] = float(s["left"]) - dt
+		if float(s["left"]) <= 0.0:
+			_shakes.remove_at(i)
+			continue
+		var k: float = float(s["left"]) / maxf(float(s["duration"]), 0.01)
+		amp_sum += float(s["strength"]) * k * k   # 二次缓出，衰减平滑
+	var amp := minf(amp_sum, SHAKE_MAX_PX)
+	if amp <= 0.05 or world_root == null:
+		if world_root != null:
+			world_root.position = Vector2.ZERO
+		return
+	# 双频正弦平滑摆动（避免逐帧纯随机抖动）
+	var ox := sin(_shake_clock * 61.0) * 0.6 + sin(_shake_clock * 127.0 + 1.7) * 0.4
+	var oy := sin(_shake_clock * 53.0 + 0.9) * 0.6 + sin(_shake_clock * 113.0 + 2.3) * 0.4
+	world_root.position = Vector2(ox, oy) * amp
 
 func _update_hover() -> void:
 	var target: TowerSlot = null
@@ -315,13 +354,36 @@ func _on_next_wave_requested() -> void:
 		EventBus.hint_requested.emit("提前开战奖励 +%d 金" % bonus)
 
 func _on_speed_requested(multiplier: float) -> void:
-	Engine.time_scale = clampf(multiplier, 0.25, 4.0)
+	# 倍速交给 HitStop 维护 base_scale（顿帧期间只改 base，结束后恢复生效）
+	HitStop.set_speed(clampf(multiplier, 0.25, 4.0))
 
 func _on_enemy_died_count(_enemy, _reward: int) -> void:
 	_kills += 1
 
-func _on_enemy_leaked_feedback(_enemy, _cost: int) -> void:
-	shake(0.22, 6.0)
+## 漏怪反馈：震屏 10px 0.3s + 城门红闪 + 边缘红晕 + 尘土 +「城门 -X」（每漏一次走 Feel.leak 一次）
+func _on_enemy_leaked_feedback(_enemy, cost: int) -> void:
+	Feel.leak(_gate_position(), cost)
+
+func _gate_position() -> Vector2:
+	if level != null and level.paths.size() > 0:
+		var pts: PackedVector2Array = level.paths[0]
+		if pts.size() > 0:
+			return pts[pts.size() - 1]
+	return Vector2(1840, 556)
+
+## Boss 登场名条（第 8 波黎曼·鲁斯生成时触发一次）
+func _on_enemy_spawned_feedback(enemy) -> void:
+	if _boss_intro_done or enemy == null or not is_instance_valid(enemy):
+		return
+	if enemy.data != null and enemy.data.is_boss:
+		_boss_intro_done = true
+		Feel.boss_intro(enemy)
+
+## HUD 金币图标中心（世界坐标 == 屏幕逻辑坐标，无镜头时）；击杀金币飞向这里
+func hud_gold_target() -> Vector2:
+	if hud != null and is_instance_valid(hud) and hud.has_method("gold_icon_center"):
+		return hud.gold_icon_center()
+	return Vector2(67.0, 67.0)
 
 ## 某条 lane（按 paths 下标）当前是否已解锁（兵营选集结点用）
 func is_lane_unlocked(path_index: int) -> bool:
@@ -333,6 +395,7 @@ func is_lane_unlocked(path_index: int) -> bool:
 	return w <= maxi(wave_director.wave_index() + 1, 1)
 
 func _on_wave_started_log(index: int, total: int, title: String) -> void:
+	Feel.wave_start(index, title)   # 屏边暗角脉冲 0.3s（横幅/号角由 HUD/AudioManager 订阅 wave_started）
 	print("[wave] 第 %d/%d 波「%s」开始 (gold=%d gate=%d kill=%d awakening=%.0f)" % [
 		index + 1, total, title, economy.gold, economy.gate_hp, _kills, awakening.value])
 
@@ -343,6 +406,7 @@ func _on_wave_cleared_log(index: int) -> void:
 		if bonus > 0:
 			economy.add_gold(bonus)
 			EventBus.hint_requested.emit("波次清除奖励 +%d 金" % bonus)
+			Feel.wave_clear(bonus)   # 奖励金币飘字/光点 +「波次奖励 +X」+ 清脆提示音
 	print("[wave] 第 %d 波清除 (gold=%d gate=%d kill=%d towers=%d awakening=%.0f)" % [
 		index + 1, economy.gold, economy.gate_hp, _kills,
 		get_tree().get_nodes_in_group("towers").size(), awakening.value])
@@ -368,6 +432,8 @@ func _start_awakening() -> void:
 	if _finished or _awakening:
 		return
 	_awakening = true
+	HitStop.set_blocked(true)
+	HitStop.set_speed(1.0)
 	Engine.time_scale = 1.0
 	get_tree().paused = true
 	EventBus.awakening_started.emit()
@@ -594,6 +660,8 @@ func _on_victory() -> void:
 	if _finished:
 		return
 	_finished = true
+	HitStop.set_blocked(true)
+	HitStop.set_speed(1.0)
 	Engine.time_scale = 1.0
 	get_tree().paused = true
 	print("[GameSession] 胜利：原体之怒，击杀 %d，城门耐久 %d/%d" % [_kills, economy.gate_hp, level.gate_hp])
@@ -604,6 +672,8 @@ func _on_defeat() -> void:
 	if _finished or _awakening:
 		return
 	_finished = true
+	HitStop.set_blocked(true)
+	HitStop.set_speed(1.0)
 	Engine.time_scale = 1.0
 	get_tree().paused = true
 	print("[GameSession] 失败：城门耐久归零，击杀 %d" % _kills)
@@ -716,6 +786,7 @@ func _autotest_finish(won: bool) -> void:
 		_autotest_rounds += 1
 		print("[autotest] 重载场景再跑一局……")
 		get_tree().paused = false
+		HitStop.reset()
 		Engine.time_scale = 1.0
 		get_tree().reload_current_scene()
 		return

@@ -10,7 +10,6 @@ const FROST_BITE_FREEZE := 3.0
 const PHASE2_HP_RATIO := 0.5
 const PHASE2_SPEED_MULT := 1.2
 const PHASE2_SUMMON_COUNT := 2
-const FX_NOVA := "res://assets/original/fx/nova_ring.png"
 
 var _frost_timer := FROST_BITE_INTERVAL
 var _phase2_done := false
@@ -35,14 +34,16 @@ func _cast_frost_bite() -> void:
 			candidates.append(t)
 	if candidates.is_empty():
 		return
-	var target: Tower = candidates[randi() % candidates.size()]
+	var target: Tower = candidates[Feel.rnd_i(candidates.size())]
 	target.freeze(FROST_BITE_FREEZE)
+	Feel.russ_skill("breath", global_position)
 	EventBus.hint_requested.emit("冰霜吐息！%s 被冰封——连点塔身 5 次可提前解冻" % target.data.display_name)
 
 func _enter_phase2() -> void:
 	trigger_attack_anim(1.2)
 	_haste_mult = PHASE2_SPEED_MULT
 	EventBus.hint_requested.emit("狼王狂怒！鲁斯召唤了雷霆狼骑")
+	Feel.russ_skill("summon", global_position)   # 8px 震屏 + 红光冲击环 + 狼嚎
 	var thunder: EnemyData = LevelLoader.enemies().get(&"thunderwolf")
 	if thunder != null and path != null and get_parent() != null:
 		for i in PHASE2_SUMMON_COUNT:
@@ -51,6 +52,5 @@ func _enter_phase2() -> void:
 				summoned.place_at_distance(_distance - 30.0 - i * 55.0)
 	var fx_root := get_tree().get_first_node_in_group("fx_layer")
 	if fx_root != null:
-		Fx.burst(fx_root, FX_NOVA, global_position + Vector2(0, -data.display_height * 0.5), 240.0, 0.4, 0.4, 1.1)
 		FloatingText.spawn(fx_root, "狼王狂怒！", global_position + Vector2(0, -data.display_height - 34.0),
 				Color(1.0, 0.55, 0.4), 26, 46.0, 1.1)

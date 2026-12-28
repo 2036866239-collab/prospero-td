@@ -7,16 +7,18 @@
       ],
       "display_height": 100,
       "frames": {
-        "idle": 4,
-        "walk": 6,
-        "attack": 4,
-        "death": 5
+        "idle": 8,
+        "walk": 10,
+        "attack": 8,
+        "hurt": 4,
+        "death": 9
       },
       "fps": {
-        "idle": 5,
-        "walk": 10,
-        "attack": 10,
-        "death": 10
+        "idle": 8,
+        "walk": 12,
+        "attack": 12,
+        "hurt": 15,
+        "death": 12
       },
       "anchor": "bottom_center",
       "facing": "right",
@@ -24,8 +26,17 @@
         "idle": "ts_warrior_idle.png",
         "walk": "ts_warrior_walk.png",
         "attack": "ts_warrior_attack.png",
+        "hurt": "ts_warrior_hurt.png",
         "death": "ts_warrior_death.png"
-      }
+      },
+      "counts": {
+        "idle": 8,
+        "walk": 10,
+        "attack": 8,
+        "hurt": 4,
+        "death": 9
+      },
+      "preview_cell_px": 128
     },
     "ts_sorcerer": {
       "cell": [
@@ -34,19 +45,36 @@
       ],
       "display_height": 100,
       "frames": {
-        "idle": 4,
-        "attack": 4
+        "idle": 8,
+        "walk": 10,
+        "attack": 8,
+        "hurt": 4,
+        "death": 9
       },
       "fps": {
-        "idle": 5,
-        "attack": 10
+        "idle": 8,
+        "walk": 12,
+        "attack": 12,
+        "hurt": 15,
+        "death": 12
       },
       "anchor": "bottom_center",
       "facing": "right",
       "files": {
         "idle": "ts_sorcerer_idle.png",
-        "attack": "ts_sorcerer_attack.png"
-      }
+        "walk": "ts_sorcerer_walk.png",
+        "attack": "ts_sorcerer_attack.png",
+        "hurt": "ts_sorcerer_hurt.png",
+        "death": "ts_sorcerer_death.png"
+      },
+      "counts": {
+        "idle": 8,
+        "walk": 10,
+        "attack": 8,
+        "hurt": 4,
+        "death": 9
+      },
+      "preview_cell_px": 128
     },
     "ts_gunner": {
       "cell": [
@@ -55,18 +83,75 @@
       ],
       "display_height": 100,
       "frames": {
-        "idle": 4,
-        "attack": 4
+        "idle": 8,
+        "walk": 10,
+        "attack": 8,
+        "hurt": 4,
+        "death": 9
       },
       "fps": {
-        "idle": 5,
-        "attack": 10
+        "idle": 8,
+        "walk": 12,
+        "attack": 12,
+        "hurt": 15,
+        "death": 12
       },
       "anchor": "bottom_center",
       "facing": "right",
       "files": {
         "idle": "ts_gunner_idle.png",
-        "attack": "ts_gunner_attack.png"
+        "walk": "ts_gunner_walk.png",
+        "attack": "ts_gunner_attack.png",
+        "hurt": "ts_gunner_hurt.png",
+        "death": "ts_gunner_death.png"
+      },
+      "counts": {
+        "idle": 8,
+        "walk": 10,
+        "attack": 8,
+        "hurt": 4,
+        "death": 9
+      }
+    },
+    "ts_captain": {
+      "cell": [
+        160,
+        160
+      ],
+      "display_height": 140,
+      "frames": {
+        "idle": 8,
+        "walk": 10,
+        "attack": 8,
+        "hurt": 4,
+        "death": 9,
+        "cast": 8
+      },
+      "fps": {
+        "idle": 8,
+        "walk": 12,
+        "attack": 12,
+        "hurt": 15,
+        "death": 12,
+        "cast": 12
+      },
+      "anchor": "bottom_center",
+      "facing": "right",
+      "files": {
+        "idle": "ts_captain_idle.png",
+        "walk": "ts_captain_walk.png",
+        "attack": "ts_captain_attack.png",
+        "hurt": "ts_captain_hurt.png",
+        "death": "ts_captain_death.png",
+        "cast": "ts_captain_cast.png"
+      },
+      "counts": {
+        "idle": 8,
+        "walk": 10,
+        "attack": 8,
+        "hurt": 4,
+        "death": 9,
+        "cast": 8
       }
     }
   }

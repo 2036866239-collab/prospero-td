@@ -5,6 +5,38 @@ extends CanvasLayer
 ## 受击红屏、结算浮层（淡入 + 面板缩放 + 击杀/城门/星级）。
 ## 只通过 EventBus 收发数据，不持有系统节点引用。
 
+## 屏幕边缘光晕（程序化：四边渐变带，外浓内淡；漏怪红晕 / 波次暗角脉冲）
+class EdgeGlow extends Control:
+	var glow_color := Color(1.0, 0.1, 0.05, 0.0)
+	var _prev_a := 0.0
+
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		set_process(true)
+
+	func _process(_dt: float) -> void:
+		var a := glow_color.a
+		if a > 0.001 or _prev_a > 0.001:
+			queue_redraw()
+		_prev_a = a
+
+	func _draw() -> void:
+		var c := glow_color
+		if c.a <= 0.001:
+			return
+		var w := size.x
+		var h := size.y
+		var bw := minf(w, h) * 0.15
+		var c0 := Color(c.r, c.g, c.b, 0.0)
+		draw_polygon(PackedVector2Array([Vector2(0, 0), Vector2(w, 0), Vector2(w, bw), Vector2(0, bw)]),
+				PackedColorArray([c, c, c0, c0]))
+		draw_polygon(PackedVector2Array([Vector2(0, h - bw), Vector2(w, h - bw), Vector2(w, h), Vector2(0, h)]),
+				PackedColorArray([c0, c0, c, c]))
+		draw_polygon(PackedVector2Array([Vector2(0, 0), Vector2(bw, 0), Vector2(bw, h), Vector2(0, h)]),
+				PackedColorArray([c, c0, c0, c]))
+		draw_polygon(PackedVector2Array([Vector2(w - bw, 0), Vector2(w, 0), Vector2(w, h), Vector2(w - bw, h)]),
+				PackedColorArray([c0, c, c, c0]))
+
 const VIEW_SIZE := Vector2(1792, 1008)
 const ICON_GOLD := "res://assets/original/ui/icon_gold.png"
 const ICON_GATE := "res://assets/original/ui/icon_lives.png"
@@ -15,6 +47,7 @@ var _root: Control
 var _panel_tl: PanelContainer
 var _panel_tc: PanelContainer
 var _panel_tr: PanelContainer
+var _gold_icon: TextureRect
 var _gold_label: Label
 var _gate_label: Label
 var _wave_label: Label
@@ -45,6 +78,12 @@ var _toast_label: Label
 var _toast_tween: Tween
 var _flash_rect: ColorRect
 var _flash_tween: Tween
+var _gold_pulse_tween: Tween
+var _edge_glow: EdgeGlow
+var _vignette_tween: Tween
+var _boss_bar: PanelContainer
+var _boss_label: Label
+var _boss_tween: Tween
 
 var _overlay: Control
 var _overlay_bg: TextureRect
@@ -80,6 +119,7 @@ func _ready() -> void:
 	_build_build_bar()
 	_build_tower_panel()
 	_build_flash()
+	_build_boss_bar()
 	_build_overlay()
 	_make_containers_click_through(_root)
 	_connect_events()
@@ -95,7 +135,8 @@ func _build_top_left() -> void:
 	hb.add_theme_constant_override("separation", 10)
 	panel.add_child(hb)
 
-	hb.add_child(_make_icon(ICON_GOLD, 42.0))
+	_gold_icon = _make_icon(ICON_GOLD, 42.0)
+	hb.add_child(_gold_icon)
 	_gold_label = UiStyle.make_label("0", 28, UiStyle.GOLD)
 	_gold_label.custom_minimum_size = Vector2(84, 0)
 	hb.add_child(_gold_label)
@@ -225,6 +266,20 @@ func _build_flash() -> void:
 	_flash_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(_flash_rect)
 	_flash_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_edge_glow = EdgeGlow.new()
+	_root.add_child(_edge_glow)
+	_edge_glow.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_edge_glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+func _build_boss_bar() -> void:
+	_boss_bar = UiStyle.make_panel(14)
+	_boss_bar.visible = false
+	_boss_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(_boss_bar)
+	_boss_label = UiStyle.make_title_label("", 46, Color(1.0, 0.86, 0.5), 12)
+	_boss_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_boss_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_boss_bar.add_child(_boss_label)
 
 # ---------------------------------------------------------------- 建造栏
 
@@ -414,8 +469,11 @@ func _connect_events() -> void:
 	EventBus.tower_frozen.connect(_on_tower_changed)
 	EventBus.tower_thaw_changed.connect(_on_tower_changed)
 	EventBus.enemy_died.connect(_on_enemy_died)
-	EventBus.enemy_leaked.connect(_on_enemy_leaked)
 	EventBus.hint_requested.connect(_on_hint_requested)
+	EventBus.flash_requested.connect(_on_flash_requested)
+	EventBus.vignette_requested.connect(_on_vignette_requested)
+	EventBus.boss_intro_requested.connect(_on_boss_intro_requested)
+	EventBus.coin_fly_finished.connect(_on_coin_fly_finished)
 	EventBus.victory.connect(_on_victory)
 	EventBus.defeat.connect(_on_defeat)
 
@@ -455,8 +513,61 @@ func _on_gate_changed(gate_hp: int) -> void:
 func _on_enemy_died(_enemy, _reward: int) -> void:
 	_kills += 1
 
-func _on_enemy_leaked(_enemy, _cost: int) -> void:
-	_flash_damage_red()
+## HUD 金币图标中心（视口逻辑坐标 2560×1440；无镜头时 == 世界坐标）——击杀金币飞向这里
+func gold_icon_center() -> Vector2:
+	if _gold_icon == null:
+		return Vector2(67.0, 67.0)
+	return _gold_icon.get_global_rect().get_center()
+
+## 全屏闪色（Feel → EventBus.flash_requested：漏怪红闪 / 重击白闪）
+func _on_flash_requested(color: Color, alpha: float, duration: float) -> void:
+	if _flash_tween != null and _flash_tween.is_valid():
+		_flash_tween.kill()
+	_flash_rect.color = Color(color.r, color.g, color.b, alpha)
+	_flash_tween = create_tween()
+	_flash_tween.tween_property(_flash_rect, "color:a", 0.0, maxf(duration, 0.02))
+
+## 屏幕边缘光晕（漏怪红晕 / 波次暗角脉冲）
+func _on_vignette_requested(color: Color, alpha: float, duration: float) -> void:
+	if _vignette_tween != null and _vignette_tween.is_valid():
+		_vignette_tween.kill()
+	_edge_glow.glow_color = Color(color.r, color.g, color.b, alpha)
+	_vignette_tween = create_tween()
+	_vignette_tween.tween_property(_edge_glow, "glow_color:a", 0.0, maxf(duration, 0.05))
+
+func _on_boss_intro_requested(title: String) -> void:
+	if _overlay.visible:
+		return
+	_boss_label.text = title
+	_boss_bar.reset_size()
+	_boss_bar.position = Vector2((VIEW_SIZE.x - _boss_bar.size.x) * 0.5, 296.0)
+	_boss_bar.visible = true
+	_boss_bar.modulate.a = 0.0
+	if _boss_tween != null and _boss_tween.is_valid():
+		_boss_tween.kill()
+	_boss_tween = create_tween()
+	_boss_tween.tween_property(_boss_bar, "modulate:a", 1.0, 0.18)
+	_boss_tween.tween_interval(1.8)
+	_boss_tween.tween_property(_boss_bar, "modulate:a", 0.0, 0.3)
+	_boss_tween.tween_callback(_hide_boss_bar)
+
+func _hide_boss_bar() -> void:
+	_boss_bar.visible = false
+
+## 击杀金币飞到金币位：图标与数字弹一下
+func _on_coin_fly_finished() -> void:
+	if _gold_icon == null or _gold_label == null:
+		return
+	if _gold_pulse_tween != null and _gold_pulse_tween.is_valid():
+		_gold_pulse_tween.kill()
+	_gold_icon.pivot_offset = _gold_icon.size * 0.5
+	_gold_label.pivot_offset = _gold_label.size * 0.5
+	_gold_icon.scale = Vector2(1.28, 1.28)
+	_gold_label.scale = Vector2(1.12, 1.12)
+	_gold_pulse_tween = create_tween()
+	_gold_pulse_tween.set_parallel(true)
+	_gold_pulse_tween.tween_property(_gold_icon, "scale", Vector2.ONE, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_gold_pulse_tween.tween_property(_gold_label, "scale", Vector2.ONE, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 func _on_wave_started(index: int, total: int, title: String) -> void:
 	_wave_label.text = "第 %d / %d 波" % [index + 1, total]
@@ -698,7 +809,8 @@ func _show_end(victory: bool) -> void:
 func _on_speed_pressed() -> void:
 	if _overlay.visible:
 		return
-	var next := 1.0 if Engine.time_scale > 1.5 else 2.0
+	# 顿帧期间 Engine.time_scale 会被压低：倍速档位读 HitStop.base_scale，避免判断错
+	var next := 1.0 if HitStop.base_scale > 1.5 else 2.0
 	_speed_button.text = "速度 ×%d" % int(next)
 	EventBus.speed_requested.emit(next)
 
@@ -718,12 +830,14 @@ func _on_pause_pressed() -> void:
 func _on_retry_pressed() -> void:
 	AudioManager.stop_cue()
 	get_tree().paused = false
+	HitStop.reset()
 	Engine.time_scale = 1.0
 	get_tree().reload_current_scene()
 
 func _on_menu_pressed() -> void:
 	AudioManager.stop_cue()
 	get_tree().paused = false
+	HitStop.reset()
 	Engine.time_scale = 1.0
 	get_tree().change_scene_to_file("res://scenes/main.tscn")
 

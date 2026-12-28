@@ -47,5 +47,5 @@ func _explode() -> void:
 		if e.global_position.distance_to(global_position) <= splash_radius:
 			e.apply_damage(damage, damage_type, self)
 	# 审查建议：星爆缩到约 0.6 倍、时长 0.2s
-	Fx.burst(get_parent(), FX_TEX, global_position, splash_radius * 1.35, 0.2, 0.7, 1.1)
+	Fx.burst(get_parent(), FX_TEX, global_position, splash_radius * 1.35, 0.2, 0.7, 1.1, fx_color)
 	queue_free()

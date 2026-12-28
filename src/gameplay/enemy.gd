@@ -7,10 +7,16 @@ extends Node2D
 ## 同伴列表用静态数组 Enemy.active 维护。
 
 const SHADOW_COLOR := Color(0.0, 0.0, 0.0, 0.28)
-const HIT_FLASH_TIME := 0.08
+const HIT_FLASH_TIME := Feel.HIT_FLASH_TIME   # 受击白闪 0.04s（§6）
 const DEATH_FADE_TIME := 0.22
 const FX_EXPLOSION := "res://assets/original/fx/explosion_arcane.png"
 const ANIM_DIR := "res://assets/original/anim/"
+const ANIM_STATES := ["idle", "walk", "attack", "hurt", "death"]
+const HURT_CD := 0.22           # 受击动作最短间隔，避免高攻速下抽搐
+const HURT_FALLBACK_TIME := 0.12
+const SHOOT_DURATION := 1.35    # 灰猎手站定对射总时长
+const SHOOT_HIT_TIME := 0.333   # 对射动作命中帧：attack f4（v2 清单 8 帧 @12fps）
+const BURN_TICK := 0.25         # 灼烧固定 tick 间隔（与帧率/倍速解耦；伤害 = burn_dps × 0.25，能量伤害）
 
 ## 所有存活的 Enemy 实例（_ready 加入，_exit_tree 移除）。用 is_instance_valid 兜底。
 static var active: Array[Enemy] = []
@@ -31,9 +37,14 @@ var _sprite_base_pos := Vector2.ZERO
 var _facing := 1.0
 var _death_duration := DEATH_FADE_TIME
 var _attack_anim_left := 0.0
+var _hurt_left := 0.0          # 受击动作剩余时间（>0 时其它动作切换被暂存）
+var _hurt_cd := 0.0
+var _pending_state := ""       # 受击结束后要恢复的动作
 
 var _burn_dps := 0.0
 var _burn_left := 0.0
+var _burn_tick_left := 0.0
+var burn_ticks_total := 0     # 灼烧实际 tick 次数（--r1test 校验 ×1/×2 一致）
 var _slow_mult := 1.0
 var _slow_left := 0.0
 var _haste_mult := 1.0
@@ -108,38 +119,15 @@ func _build_visual() -> void:
 	_sprite.scale = Vector2(s, s)
 	_sprite_base_pos = Vector2(0, -data.display_height * 0.5)
 	_sprite.position = _sprite_base_pos
-	_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	add_child(_sprite)
 
 func _build_anim_visual() -> void:
-	var cell: Array = data.anim.get("cell", [128, 128])
-	var cw := int(cell[0])
-	var ch := int(cell[1])
-	var frames: Dictionary = data.anim.get("frames", {})
-	var fps_map: Dictionary = data.anim.get("fps", {})
-	var sf := SpriteFrames.new()
-	if sf.has_animation("default"):
-		sf.remove_animation("default")
-	var any := false
-	for state in ["idle", "walk", "attack", "death"]:
-		var tex_path := "%s%s_%s.png" % [ANIM_DIR, String(data.id), state]
-		if not ResourceLoader.exists(tex_path):
-			continue
-		var tex := load(tex_path) as Texture2D
-		if tex == null:
-			continue
-		var count := int(frames.get(state, maxi(int(round(float(tex.get_width()) / float(maxi(cw, 1)))), 1)))
-		sf.add_animation(state)
-		sf.set_animation_speed(state, float(fps_map.get(state, 10.0)))
-		sf.set_animation_loop(state, state == "idle" or state == "walk")
-		for i in count:
-			var at := AtlasTexture.new()
-			at.atlas = tex
-			at.region = Rect2(i * cw, 0, cw, ch)
-			sf.add_frame(state, at)
-		any = true
-	if not any:
+	var sf := AnimUtil.build_frames(String(data.id), data.anim, ANIM_STATES)
+	if sf == null:
 		return
+	var cell: Array = data.anim.get("cell", [128, 128])
+	var ch := int(cell[1])
 	_anim = AnimatedSprite2D.new()
 	_anim.sprite_frames = sf
 	_anim.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -150,19 +138,55 @@ func _build_anim_visual() -> void:
 	_anim.animation = "walk" if sf.has_animation("walk") else String(names[0])
 	_anim.play(_anim.animation)
 	add_child(_anim)
-	if frames.has("death"):
-		var fps_death := maxf(float(fps_map.get("death", 10.0)), 1.0)
-		_death_duration = maxf(float(frames["death"]) / fps_death, 0.25)
+	if sf.has_animation("death"):
+		_death_duration = maxf(AnimUtil.anim_duration(sf, "death"), 0.25)
 
 func _set_anim(state: String) -> void:
 	if _anim == null or not _anim.sprite_frames.has_animation(state):
+		return
+	# 受击动作播放期间：其它动作切换暂存，播完再恢复（death 例外）
+	if _hurt_left > 0.0 and state != "death" and state != "hurt":
+		_pending_state = state
 		return
 	if _anim.animation == state and _anim.is_playing():
 		return
 	_anim.play(state)
 
+## 受击：有 hurt 帧则播 hurt（播完回原状态）；清单/文件缺 hurt 时回退 idle，不崩
+func _play_hurt() -> void:
+	if _anim == null or _dead or _hurt_cd > 0.0:
+		return
+	_hurt_cd = HURT_CD
+	var sf := _anim.sprite_frames
+	if sf.has_animation("hurt"):
+		_pending_state = "walk"
+		_hurt_left = maxf(AnimUtil.anim_duration(sf, "hurt"), 0.08) + 0.02
+		_anim.play("hurt")
+	elif sf.has_animation("idle"):
+		_pending_state = "walk"
+		_hurt_left = HURT_FALLBACK_TIME
+		_anim.play("idle")
+
+func _resume_after_hurt() -> void:
+	_hurt_left = 0.0
+	var next := _pending_state
+	_pending_state = ""
+	if _shooting or _blocked or _attack_anim_left > 0.0 or _is_melee_blocking():
+		next = "attack"
+	if next == "":
+		next = "walk"
+	_set_anim(next)
+
+func _is_melee_blocking() -> bool:
+	# 被兵营士兵贴身近战时保持 attack（避免受击结束后闪一帧 walk）
+	if not data.can_be_blocked:
+		return false
+	return _find_blocking_soldier() != null
+
 ## 外部触发一次性"攻击/施法"动作（如 Boss 冰霜吐息、二阶段咆哮），duration 秒后自动回到行走
 func trigger_attack_anim(duration := 0.8) -> void:
+	_hurt_left = 0.0
+	_pending_state = ""
 	_attack_anim_left = maxf(duration, 0.2)
 	_set_anim("attack")
 
@@ -201,6 +225,13 @@ func _process(delta: float) -> void:
 			_spawn_damage_text(_dmg_accum, _dmg_type)
 			_dmg_accum = 0.0
 
+	if _hurt_cd > 0.0:
+		_hurt_cd -= delta
+	if _hurt_left > 0.0:
+		_hurt_left -= delta
+		if _hurt_left <= 0.0:
+			_resume_after_hurt()
+
 	if _attack_anim_left > 0.0:
 		_attack_anim_left -= delta
 		if _attack_anim_left <= 0.0 and not _shooting:
@@ -212,15 +243,19 @@ func _process(delta: float) -> void:
 		if _slow_left <= 0.0:
 			_slow_mult = 1.0
 
-	# 灼烧（持续真实伤害，不走保底）
+	# 灼烧：固定 0.25s tick（与帧率/倍速解耦），能量伤害，橙红火星；不走白闪/命中音/hurt/逐帧刷屏
 	if _burn_left > 0.0:
-		var step := minf(delta, _burn_left)
 		_burn_left -= delta
-		apply_damage(_burn_dps * step, Combat.DamageType.TRUE, null, 0.0)
+		_burn_tick_left -= delta
+		while _burn_tick_left <= 0.0:
+			_burn_tick_left += BURN_TICK
+			if _burn_dps > 0.0:
+				_apply_burn_tick(_burn_dps)
+			if _dead:
+				return
 		if _burn_left <= 0.0:
 			_burn_dps = 0.0
-		if _dead:
-			return
+			_burn_tick_left = 0.0
 
 	# 血爪 · 群狼本能：同屏血爪 >= 8 只时移速 +15%（每 0.25s 统计一次）
 	if data.id == &"blood_claw":
@@ -315,7 +350,7 @@ func _update_ranged(delta: float) -> bool:
 	_shoot_cd = maxf(_shoot_cd - delta, 0.0)
 	if _shooting:
 		_shoot_left -= delta
-		if not _shot_fired and _shoot_left <= 0.85:
+		if not _shot_fired and _shoot_left <= SHOOT_DURATION - SHOOT_HIT_TIME:
 			_shot_fired = true
 			_fire_debuff_shot()
 		if _shoot_left <= 0.0:
@@ -331,7 +366,7 @@ func _update_ranged(delta: float) -> bool:
 	if t == null:
 		return false
 	_shooting = true
-	_shoot_left = 1.35
+	_shoot_left = SHOOT_DURATION
 	_shot_fired = false
 	_shoot_target = t
 	_set_anim("attack")
@@ -352,7 +387,7 @@ func _nearest_tower(max_range: float) -> Tower:
 func _fire_debuff_shot() -> void:
 	if not is_instance_valid(_shoot_target):
 		return
-	_shoot_target.apply_rate_debuff(0.75, 3.0)
+	_shoot_target.apply_rate_debuff(0.75, 3.0, "灰猎手压制")
 	var fx_root := get_tree().get_first_node_in_group("fx_layer")
 	if fx_root != null:
 		Fx.burst(fx_root, FX_EXPLOSION, _shoot_target.global_position + Vector2(0, -60.0), 70.0, 0.2, 0.6, 1.1)
@@ -360,7 +395,7 @@ func _fire_debuff_shot() -> void:
 
 # ---------------------------------------------------------------- 伤害 / 状态
 
-func apply_damage(amount: float, type: Combat.DamageType, _source, min_damage := 1.0) -> void:
+func apply_damage(amount: float, type: Combat.DamageType, source, min_damage := 1.0) -> void:
 	if _dead:
 		return
 	var dealt := Combat.resolve(amount, type, data.armor, data.energy_resist, min_damage)
@@ -373,9 +408,16 @@ func apply_damage(amount: float, type: Combat.DamageType, _source, min_damage :=
 		if _dmg_text_timer <= 0.0:
 			_dmg_text_timer = 0.32
 		_hp_show_left = 2.0
+		# 命中火花（按塔/伤害颜色 4~6 粒，§6）；致命一击不再叠命中音（同帧只留击杀主音）
+		Feel.normal_hit(global_position + Vector2(0.0, -data.display_height * (0.42 + Feel.rnd_range(-0.12, 0.12))),
+				Feel.source_color(source))
+		if hp > 0.0:
+			Feel.hit_sound(source, type)
 	queue_redraw()
 	if hp <= 0.0:
 		_die()
+	else:
+		_play_hurt()
 
 func _spawn_damage_text(dealt: float, type: Combat.DamageType) -> void:
 	var fx_root := get_tree().get_first_node_in_group("fx_layer")
@@ -389,13 +431,35 @@ func _spawn_damage_text(dealt: float, type: Combat.DamageType) -> void:
 			color = Color(1.0, 0.62, 0.3)
 	if dealt < 0.5:
 		return
-	var pos := global_position + Vector2(randf_range(-14.0, 14.0), -data.display_height * 0.86)
+	var pos := global_position + Vector2(Feel.rnd_range(-14.0, 14.0), -data.display_height * 0.86)
 	FloatingText.spawn(fx_root, str(int(round(dealt))), pos, color, 19, 34.0, 0.5)
 
-## 灼烧（持续真实伤害），取较高值刷新
+## 灼烧（固定 0.25s tick 的能量持续伤害），取较高值刷新；新挂上时从完整 0.25s 开始计
 func apply_burn(dps: float, duration: float) -> void:
+	if _burn_left <= 0.0:
+		_burn_tick_left = BURN_TICK
 	_burn_dps = maxf(_burn_dps, dps)
 	_burn_left = maxf(_burn_left, duration)
+
+## 单次灼烧 tick：能量伤害（Food 抗性/反灵能等按 EnemyData 结算）；只出橙红小火星 + 走 0.32s 合并伤害飘字
+func _apply_burn_tick(dps: float) -> void:
+	if _dead:
+		return
+	burn_ticks_total += 1
+	var dealt := Combat.resolve(dps * BURN_TICK, Combat.DamageType.ENERGY, data.armor, data.energy_resist, 0.0)
+	if dealt <= 0.0:
+		return
+	hp -= dealt
+	_dmg_accum += dealt
+	_dmg_type = Combat.DamageType.ENERGY
+	if _dmg_text_timer <= 0.0:
+		_dmg_text_timer = 0.32
+	_hp_show_left = 2.0
+	Feel.burn_tick_spark(global_position + Vector2(Feel.rnd_range(-10.0, 10.0),
+			-data.display_height * (0.40 + Feel.rnd_range(-0.16, 0.16))))
+	queue_redraw()
+	if hp <= 0.0:
+		_die()
 
 ## 减速（移动速度乘 factor，0~1）。较弱的效果不会延长已有更强效果的时长。
 func apply_slow(factor: float, duration: float) -> void:
@@ -410,12 +474,10 @@ func _die() -> void:
 	if _dead:
 		return
 	_dead = true
+	_hurt_left = 0.0
+	_pending_state = ""
 	EventBus.enemy_died.emit(self, gold_reward)
-	if gold_reward > 0:
-		var fx_root := get_tree().get_first_node_in_group("fx_layer")
-		if fx_root != null:
-			FloatingText.spawn(fx_root, "+%d" % gold_reward, global_position + Vector2(0, -data.display_height * 0.95),
-					Color(1.0, 0.85, 0.35), 24, 44.0, 0.8)
+	Feel.kill(self)   # 残骸 + 金币飞 HUD（0.35s）+「+X」飘字 + 金币音 + 精英微震
 	if _use_anim:
 		_set_anim("death")
 		_death_fade = _death_duration + 0.05
@@ -445,7 +507,7 @@ func _leak() -> void:
 	EventBus.enemy_leaked.emit(self, data.lives_cost)
 	queue_free()
 
-## 静默移除（原体觉醒清场用：不给金币、不计入击杀）
+## 静默移除（原体之怒清场用：不给金币、不计入击杀）
 func despawn_silently() -> void:
 	if _dead:
 		return

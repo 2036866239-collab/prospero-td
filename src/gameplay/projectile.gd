@@ -8,6 +8,7 @@ var damage := 0.0
 var damage_type: Combat.DamageType = Combat.DamageType.PHYSICAL
 var speed := 600.0
 var splash_radius := 0.0
+var fx_color := Color(1.0, 0.85, 0.45)   ## 命中火花/溅射着色（由发射塔按 Feel.tower_color 写入）
 
 var _done := false
 var _sprite: Sprite2D

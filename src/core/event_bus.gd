@@ -35,6 +35,12 @@ signal victory
 signal defeat
 signal hint_requested(text: String)     ## 轻提示（toast）
 
+# --- 手感反馈（Feel 配方 → HUD 表现层） ---
+signal flash_requested(color: Color, alpha: float, duration: float)      ## 全屏闪色（白闪/受击红闪）
+signal vignette_requested(color: Color, alpha: float, duration: float)   ## 屏幕边缘光晕（漏怪红晕/波次暗角）
+signal boss_intro_requested(title: String)                               ## Boss 登场名条横幅
+signal coin_fly_finished                                                 ## 击杀金币飞到 HUD 金币位
+
 # --- 鼠标选择 ---
 signal slot_clicked(slot)
 signal tower_clicked(tower)

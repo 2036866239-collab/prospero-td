@@ -7,22 +7,25 @@
       ],
       "display_height": 95,
       "frames": {
-        "idle": 4,
-        "walk": 6,
-        "attack": 4,
-        "death": 5
+        "idle": 8,
+        "walk": 10,
+        "attack": 8,
+        "hurt": 4,
+        "death": 9
       },
       "fps": {
-        "idle": 5,
-        "walk": 10,
-        "attack": 10,
-        "death": 10
+        "idle": 8,
+        "walk": 12,
+        "attack": 12,
+        "hurt": 15,
+        "death": 12
       },
       "counts": {
-        "idle": 4,
-        "walk": 6,
-        "attack": 4,
-        "death": 5
+        "idle": 8,
+        "walk": 10,
+        "attack": 8,
+        "hurt": 4,
+        "death": 9
       },
       "anchor": "bottom_center",
       "facing": "right",
@@ -30,6 +33,7 @@
         "idle": "blood_claw_idle.png",
         "walk": "blood_claw_walk.png",
         "attack": "blood_claw_attack.png",
+        "hurt": "blood_claw_hurt.png",
         "death": "blood_claw_death.png"
       },
       "preview_cell_px": 128
@@ -41,22 +45,25 @@
       ],
       "display_height": 100,
       "frames": {
-        "idle": 4,
-        "walk": 6,
-        "attack": 4,
-        "death": 5
+        "idle": 8,
+        "walk": 10,
+        "attack": 8,
+        "hurt": 4,
+        "death": 9
       },
       "fps": {
-        "idle": 5,
-        "walk": 10,
-        "attack": 10,
-        "death": 10
+        "idle": 8,
+        "walk": 12,
+        "attack": 12,
+        "hurt": 15,
+        "death": 12
       },
       "counts": {
-        "idle": 4,
-        "walk": 6,
-        "attack": 4,
-        "death": 5
+        "idle": 8,
+        "walk": 10,
+        "attack": 8,
+        "hurt": 4,
+        "death": 9
       },
       "anchor": "bottom_center",
       "facing": "right",
@@ -64,6 +71,7 @@
         "idle": "grey_hunter_idle.png",
         "walk": "grey_hunter_walk.png",
         "attack": "grey_hunter_attack.png",
+        "hurt": "grey_hunter_hurt.png",
         "death": "grey_hunter_death.png"
       },
       "preview_cell_px": 128
@@ -177,22 +185,25 @@
       ],
       "display_height": 200,
       "frames": {
-        "idle": 4,
-        "walk": 6,
-        "attack": 4,
-        "death": 5
-      },
-      "fps": {
-        "idle": 5,
+        "idle": 8,
         "walk": 10,
-        "attack": 10,
+        "attack": 8,
+        "hurt": 4,
         "death": 10
       },
+      "fps": {
+        "idle": 8,
+        "walk": 12,
+        "attack": 12,
+        "hurt": 15,
+        "death": 12
+      },
       "counts": {
-        "idle": 4,
-        "walk": 6,
-        "attack": 4,
-        "death": 5
+        "idle": 8,
+        "walk": 10,
+        "attack": 8,
+        "hurt": 4,
+        "death": 10
       },
       "anchor": "bottom_center",
       "facing": "right",
@@ -200,6 +211,7 @@
         "idle": "leman_russ_idle.png",
         "walk": "leman_russ_walk.png",
         "attack": "leman_russ_attack.png",
+        "hurt": "leman_russ_hurt.png",
         "death": "leman_russ_death.png"
       },
       "preview_cell_px": 168

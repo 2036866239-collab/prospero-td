@@ -1,16 +1,17 @@
 class_name Tower
 extends Node2D
-## 塔基类：等级与冷却、索敌、升级、范围圈、点击命中、冰封/解冻、攻速减益。
-## 子类只需重写 _fire(target, stats) 实现各自攻击方式。
+## 塔基类：等级与冷却、索敌、升级、范围圈、点击命中、冰封/解冻、攻速减益、负面状态表现。
+## 子类只需重写 _fire(target, stats) 实现各自攻击方式（由 Feel.fire_frame 在开火帧回调）。
 ## 默认索敌：射程内"最靠近终点"（progress 最大）的敌人。
 ## 攻速修正来源：灰猎手对射（apply_rate_debuff）、符文祭司反灵能光环、鲁斯冰霜光环（读 EnemyData.aura_*）。
 
 const SELL_REFUND_RATE := 0.7
 const THAW_CLICKS_NEEDED := 5
 const PICK_BASE_RADIUS := 46.0
-const PICK_BODY_RADIUS_RATIO := 0.30
-const MUZZLE_FX := "res://assets/original/fx/explosion_arcane.png"
 const FROZEN_TINT := Color(0.55, 0.8, 1.0, 0.92)
+const REDRAW_INTERVAL := 0.05   # 动画重绘节流（约 20fps）
+
+static var _used_rect_cache: Dictionary = {}
 
 var data: TowerData
 var level := 0
@@ -31,8 +32,15 @@ var _sprite_base_pos := Vector2.ZERO
 var _figure: AnimatedSprite2D = null   ## 塔顶站立的千子单位（ts_gunner / ts_sorcerer）
 var _figure_attack_left := 0.0
 var _sel_t := 0.0
+var _fx_t := 0.0
+var _anim_acc := 0.0
 
-# 攻速减益（灰猎手对射等）：[{mult, left}]
+# 不透明内容 bbox（本地坐标，命中判定 / 冰封菱形与徽标定位用）
+var _sprite_rect_local := Rect2()
+var _figure_rect_local := Rect2()
+var _hit_rect_local := Rect2()
+
+# 攻速减益（灰猎手对射等）：[{mult, left, source}]
 var _rate_debuffs: Array[Dictionary] = []
 
 # 冰封
@@ -49,6 +57,7 @@ func _ready() -> void:
 	add_to_group("towers")
 	z_index = 10
 	_build_figure()
+	_update_content_rect()
 	queue_redraw()
 
 ## 塔顶站立单位（若 TowerData.figure_anim 指定且素材存在）
@@ -58,20 +67,29 @@ func _build_figure() -> void:
 	var spec: Dictionary = LevelLoader.unit_anim_spec(data.figure_anim)
 	if spec.is_empty():
 		return
-	var sf := AnimUtil.build_frames(data.figure_anim, spec, ["idle", "attack"])
+	var sf := AnimUtil.build_frames(data.figure_anim, spec, ["idle", "attack", "hurt"])
 	if sf == null:
 		return
 	_figure = AnimatedSprite2D.new()
 	_figure.sprite_frames = sf
 	_figure.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	var cell: Array = spec.get("cell", [128, 128])
-	var fh := float(spec.get("display_height", 96.0)) * data.figure_scale
-	_figure.scale = Vector2.ONE * (fh / float(maxi(int(cell[1]), 1)))
+	var cell_w := float(maxi(int(cell[0]), 1))
+	var cell_h := float(maxi(int(cell[1]), 1))
+	var spec_h := float(spec.get("display_height", 96.0))
+	# Q0 高清像素素材（display_height == cell 高）：运行时 scale = 1，人物 2×2 像素块与塔身对齐；
+	# 旧规格（如 128 格 ts_sorcerer）仍按 figure_scale 0.86 缩放
+	var q0_full := spec_h >= cell_h - 0.5
+	var fh := spec_h if q0_full else spec_h * data.figure_scale
+	var fscale := fh / cell_h
+	_figure.scale = Vector2.ONE * fscale
 	# 脚底落在站立点（figure_offset）上
 	_figure.position = data.figure_offset + Vector2(0.0, -fh * 0.5)
 	_figure.animation = "idle" if sf.has_animation("idle") else String(sf.get_animation_names()[0])
 	_figure.play(_figure.animation)
 	add_child(_figure)
+	_figure_rect_local = Rect2(data.figure_offset.x - cell_w * fscale * 0.5, data.figure_offset.y - fh,
+			cell_w * fscale, fh)
 
 func _build_visual() -> void:
 	if data.sprite == null:
@@ -84,8 +102,9 @@ func _build_visual() -> void:
 	# 底边略压过塔位中心，看起来是立在台座上
 	_sprite_base_pos = Vector2(0, -data.display_height * 0.5 + 10.0)
 	_sprite.position = _sprite_base_pos
-	_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	add_child(_sprite)
+	_update_content_rect()
 
 func stats() -> TowerLevel:
 	return data.get_level(level)
@@ -94,18 +113,27 @@ func muzzle_position() -> Vector2:
 	return global_position + data.muzzle_offset
 
 func _process(delta: float) -> void:
+	_fx_t += delta
 	if selected:
 		_sel_t += delta
-		queue_redraw()
+	# 重绘节流：仅选中/冰封/被减速/受光环影响时按 ~20fps 重画，不做每帧无条件 queue_redraw
+	if selected or _frozen or not _rate_debuffs.is_empty() or _has_aura():
+		_anim_acc += delta
+		if _anim_acc >= REDRAW_INTERVAL:
+			_anim_acc = 0.0
+			queue_redraw()
 	if _figure != null and _figure_attack_left > 0.0:
 		_figure_attack_left -= delta
 		if _figure_attack_left <= 0.0 and _figure.animation == "attack":
 			_figure.play("idle")
 
+	var had_debuff := not _rate_debuffs.is_empty()
 	for i in range(_rate_debuffs.size() - 1, -1, -1):
 		_rate_debuffs[i]["left"] -= delta
 		if _rate_debuffs[i]["left"] <= 0.0:
 			_rate_debuffs.remove_at(i)
+	if had_debuff and _rate_debuffs.is_empty():
+		queue_redraw()
 
 	if _frozen:
 		_frozen_left -= delta
@@ -121,8 +149,12 @@ func _process(delta: float) -> void:
 		return
 	var st := stats()
 	_cooldown = 1.0 / maxf(current_attack_rate(st), 0.05)
-	_fire(target, st)
-	_play_fire_feedback()
+	# 先走动作前摇/开火帧，弹道与伤害在开火帧回调里发生（见 Feel.fire_frame）
+	Feel.tower_begin_attack(self, target, st)
+
+## 开火帧回调（由 Feel.tower_begin_attack 的补间触发）
+func fire_frame_cb(target: Enemy, st: TowerLevel, first: bool, do_fire: bool) -> void:
+	Feel.fire_frame(self, target, st, first, do_fire)
 
 ## 当前实际攻速（基础 × 减益 × 光环）。塔处于被冰封时返回 0（不参与 firing）。
 func current_attack_rate(st: TowerLevel) -> float:
@@ -140,8 +172,46 @@ func current_attack_rate(st: TowerLevel) -> float:
 			mult *= e.data.aura_rate_mult
 	return st.attack_rate * maxf(mult, 0.15)
 
-func apply_rate_debuff(mult: float, duration: float) -> void:
-	_rate_debuffs.append({"mult": mult, "left": duration})
+func apply_rate_debuff(mult: float, duration: float, source := "灰猎手压制") -> void:
+	_rate_debuffs.append({"mult": mult, "left": duration, "source": source})
+	queue_redraw()
+
+# ---------------------------------------------------------------- 负面状态（供绘制 / 面板）
+
+func _aura_source() -> Enemy:
+	for e in Enemy.active:
+		if not is_instance_valid(e) or not e.is_alive():
+			continue
+		if e.data.aura_radius <= 0.0:
+			continue
+		if e.data.aura_psychic_only and not data.is_psychic:
+			continue
+		if global_position.distance_to(e.global_position) <= e.data.aura_radius:
+			return e
+	return null
+
+func _has_aura() -> bool:
+	return _aura_source() != null
+
+func _aura_info() -> String:
+	var e := _aura_source()
+	if e == null:
+		return ""
+	var pct := int(round((1.0 - e.data.aura_rate_mult) * 100.0))
+	return "攻速 -%d%%：%s光环" % [pct, e.data.display_name]
+
+## 面板标红的状态行（冰封 / 攻速减益 / 敌方光环，均注明来源）
+func status_lines() -> Array[String]:
+	var out: Array[String] = []
+	if _frozen:
+		out.append("冰封中：连点塔身解冻（%d / %d）" % [_thaw_clicks, THAW_CLICKS_NEEDED])
+	for d in _rate_debuffs:
+		var pct := int(round((1.0 - float(d["mult"])) * 100.0))
+		out.append("攻速 -%d%%：%s" % [pct, String(d.get("source", "灰猎手压制"))])
+	var ai := _aura_info()
+	if ai != "":
+		out.append(ai)
+	return out
 
 # ---------------------------------------------------------------- 冰封 / 解冻
 
@@ -161,6 +231,8 @@ func freeze(duration: float) -> void:
 	_cooldown = maxf(_cooldown, 0.5)   # 解冻后需要短暂重新瞄准
 	if _sprite != null:
 		_sprite.modulate = FROZEN_TINT
+	if _figure != null:
+		_figure.modulate = FROZEN_TINT   # 塔顶小人同步染蓝
 	EventBus.tower_frozen.emit(self)
 	queue_redraw()
 
@@ -184,6 +256,8 @@ func _unfreeze() -> void:
 	_thaw_clicks = 0
 	if _sprite != null:
 		_sprite.modulate = Color.WHITE
+	if _figure != null:
+		_figure.modulate = Color.WHITE
 	EventBus.tower_thaw_changed.emit(self)
 	queue_redraw()
 
@@ -209,20 +283,9 @@ func _acquire_target() -> Enemy:
 func _fire(_target: Enemy, _st: TowerLevel) -> void:
 	pass
 
-## 开火反馈：开火音效 + 塔顶小人攻击动作 + 枪口焰 + 0.09s 后坐
-func _play_fire_feedback() -> void:
-	AudioManager.play_fire(data.id)
-	if _figure != null and _figure.sprite_frames.has_animation("attack"):
-		_figure.play("attack")
-		_figure_attack_left = 0.3
-	if fx_parent != null:
-		Fx.burst(fx_parent, MUZZLE_FX, muzzle_position(), data.muzzle_fx_size, 0.13, 0.75, 1.25)
-	if _sprite == null:
-		return
-	var kick := Vector2(-4.5, 1.5) if data.muzzle_offset.x <= 0.0 else Vector2(4.5, 1.5)
-	var tw := create_tween()
-	tw.tween_property(_sprite, "position", _sprite_base_pos + kick, 0.045)
-	tw.tween_property(_sprite, "position", _sprite_base_pos, 0.08)
+## 本塔的反馈主色（命中火花 / 范围环 / 重击等）
+func feel_color() -> Color:
+	return Feel.tower_color(data.id)
 
 # ---------------------------------------------------------------- 升级 / 出售
 
@@ -251,6 +314,7 @@ func _swap_sprite(tex: Texture2D) -> void:
 	_sprite.texture = tex
 	var s := data.display_height / float(maxi(tex.get_height(), 1))
 	_sprite.scale = Vector2(s, s)
+	_update_content_rect()
 
 func total_invested() -> int:
 	var total := data.build_cost()
@@ -261,13 +325,50 @@ func total_invested() -> int:
 func sell_value() -> int:
 	return int(round(total_invested() * SELL_REFUND_RATE))
 
-# ---------------------------------------------------------------- 输入命中
+# ---------------------------------------------------------------- 内容 bbox / 输入命中
 
+static func _used_rect_for(tex: Texture2D) -> Rect2:
+	var key := tex.resource_path
+	if key != "" and _used_rect_cache.has(key):
+		return _used_rect_cache[key]
+	var out := Rect2()
+	var img := tex.get_image()
+	if img != null:
+		if img.is_compressed():
+			img.decompress()
+		var u := img.get_used_rect()
+		out = Rect2(u.position, u.size)
+	if key != "":
+		_used_rect_cache[key] = out
+	return out
+
+## 计算塔体不透明内容 bbox（本地坐标）并入塔顶小人范围；用于点击判定与冰封/徽标定位
+func _update_content_rect() -> void:
+	var r := Rect2(Vector2(-data.display_height * 0.35, -data.display_height * 0.9),
+			Vector2(data.display_height * 0.7, data.display_height * 0.92))
+	if _sprite != null and _sprite.texture != null:
+		var used := _used_rect_for(_sprite.texture)
+		if used.size.x > 1.0 and used.size.y > 1.0:
+			var tex := _sprite.texture
+			var sc := _sprite.scale.x
+			var half := Vector2(tex.get_width(), tex.get_height()) * 0.5
+			var origin := _sprite_base_pos - half + Vector2(used.position) * sc
+			r = Rect2(origin, Vector2(used.size) * sc)
+	_sprite_rect_local = r
+	_hit_rect_local = r.grow(4.0)
+	if _figure != null and _figure_rect_local.size.x > 0.0:
+		_hit_rect_local = _hit_rect_local.merge(_figure_rect_local.grow(4.0))
+
+func content_top_local() -> float:
+	if _sprite_rect_local.size.y > 1.0:
+		return _sprite_rect_local.position.y
+	return -data.display_height * 0.8
+
+## 点击命中：基座圆 或 不透明内容 bbox（含塔顶小人；点高处枪手头也命中该塔）
 func hit_test(point: Vector2) -> bool:
 	if global_position.distance_to(point) <= PICK_BASE_RADIUS:
 		return true
-	var body_center := global_position + Vector2(0, -data.display_height * 0.45)
-	return body_center.distance_to(point) <= data.display_height * PICK_BODY_RADIUS_RATIO
+	return _hit_rect_local.has_point(point - global_position)
 
 # ---------------------------------------------------------------- 绘制
 
@@ -299,23 +400,48 @@ func _draw() -> void:
 		# 选中底座光环
 		draw_arc(Vector2.ZERO, 58.0, 0.0, TAU, 48, Color(1.0, 0.88, 0.4, 0.9), 3.5, true)
 
+	var top_base := content_top_local()
+
 	if _frozen:
-		# 冰封：寒雾 + 底部冰凌刺 + 顶部雪晶 + 解冻进度冰晶（连点 5 次），不再用蓝色方框
+		# 冰封：寒雾 + 底部冰凌刺 + 可见塔顶雪晶 + 解冻进度 5 菱形（按可见塔顶定位并夹在屏幕内）
 		var h := data.display_height
 		var w := h * 0.62
-		draw_circle(Vector2(0, -h * 0.45), h * 0.42, Color(0.62, 0.86, 1.0, 0.16))
+		draw_circle(Vector2(0, top_base + h * 0.30), h * 0.42, Color(0.62, 0.86, 1.0, 0.16))
 		for i in 5:
 			var bx := -w * 0.5 + w * float(i) / 4.0
 			var tip := Vector2(bx + (6.0 if i % 2 == 0 else -4.0), -h * (0.30 + 0.08 * (i % 2)))
 			draw_colored_polygon(PackedVector2Array([Vector2(bx - 9.0, -4.0), Vector2(bx + 9.0, -4.0), tip]), Color(0.72, 0.9, 1.0, 0.85))
 			draw_polyline(PackedVector2Array([Vector2(bx - 9.0, -4.0), tip, Vector2(bx + 9.0, -4.0)]), Color(0.95, 0.99, 1.0, 0.95), 2.0, true)
-		var top := Vector2(0.0, -h * 1.02)
+		var top_y := minf(top_base - 8.0, -60.0)
+		top_y = maxf(top_y, 92.0 - global_position.y)
+		var top := Vector2(0.0, top_y)
 		for d in 4:
 			var a := float(d) * PI * 0.25
 			var dv := Vector2(cos(a), sin(a)) * 13.0
 			draw_line(top - dv, top + dv, Color(0.9, 0.98, 1.0, 0.9), 2.2, true)
+		var dia_y := maxf(top_y - 26.0, 74.0 - global_position.y)
 		for i in THAW_CLICKS_NEEDED:
 			var cx := -36.0 + i * 18.0
-			var cy := -h * 1.16
 			var col := Color(0.96, 0.99, 1.0) if i < _thaw_clicks else Color(0.2, 0.34, 0.45, 0.85)
-			draw_colored_polygon(PackedVector2Array([Vector2(cx, cy - 7.0), Vector2(cx + 6.0, cy), Vector2(cx, cy + 7.0), Vector2(cx - 6.0, cy)]), col)
+			draw_colored_polygon(PackedVector2Array([Vector2(cx, dia_y - 7.0), Vector2(cx + 6.0, dia_y), Vector2(cx, dia_y + 7.0), Vector2(cx - 6.0, dia_y)]), col)
+
+	# 持续负面状态表现：攻速减益（灰猎手压制：橙红）/ 敌方光环（紫）→ 底座脉冲光环 + 顶部小徽标
+	var pulse := 0.5 + 0.5 * sin(_fx_t * 4.2)
+	var badge_y := maxf(top_base - 22.0, 88.0 - global_position.y)
+	if not _rate_debuffs.is_empty():
+		draw_arc(Vector2.ZERO, 56.0 + 2.5 * pulse, 0.0, TAU, 40, Color(1.0, 0.36, 0.24, 0.30 + 0.30 * pulse), 3.2, true)
+		_draw_status_badge(Vector2(36.0, badge_y), Color(1.0, 0.42, 0.28), false, pulse)
+	if _has_aura():
+		draw_arc(Vector2.ZERO, 62.0 + 2.5 * pulse, 0.0, TAU, 40, Color(0.72, 0.48, 1.0, 0.26 + 0.26 * pulse), 2.6, true)
+		_draw_status_badge(Vector2(-36.0, badge_y), Color(0.74, 0.52, 1.0), true, pulse)
+
+func _draw_status_badge(pos: Vector2, col: Color, is_aura: bool, pulse: float) -> void:
+	draw_circle(pos, 13.5, Color(0.06, 0.04, 0.03, 0.82))
+	draw_arc(pos, 12.5, 0.0, TAU, 20, Color(col.r, col.g, col.b, 0.72 + 0.28 * pulse), 2.2, true)
+	if is_aura:
+		draw_colored_polygon(PackedVector2Array([
+			pos + Vector2(0, -6.5), pos + Vector2(5.5, 0), pos + Vector2(0, 6.5), pos + Vector2(-5.5, 0)
+		]), Color(col.r, col.g, col.b, 0.95))
+	else:
+		draw_line(pos + Vector2(0, -6.5), pos + Vector2(0, 3.5), col, 2.4, true)
+		draw_polyline(PackedVector2Array([pos + Vector2(-4.8, -1.6), pos + Vector2(0, 4.6), pos + Vector2(4.8, -1.6)]), col, 2.4, true)

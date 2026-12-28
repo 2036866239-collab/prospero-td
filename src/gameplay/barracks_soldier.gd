@@ -30,6 +30,10 @@ var _display_h := 100.0
 var _flash := 0.0
 var _facing := 1.0
 var _dead_anim_left := 0.0
+var _death_anim_time := DEATH_ANIM_TIME
+var _hurt_left := 0.0
+var _hurt_cd := 0.0
+var _pending_state := ""
 
 func setup(p_tower: BarracksTower, p_rally: Vector2, spawn_offset: Vector2) -> void:
 	tower = p_tower
@@ -43,10 +47,11 @@ func _build_visual() -> void:
 	var spec: Dictionary = LevelLoader.unit_anim_spec(UNIT_ID)
 	if spec.is_empty():
 		return
-	var sf := AnimUtil.build_frames(UNIT_ID, spec, ["idle", "walk", "attack", "death"])
+	var sf := AnimUtil.build_frames(UNIT_ID, spec, ["idle", "walk", "attack", "hurt", "death"])
 	if sf == null:
 		return
 	_display_h = float(spec.get("display_height", 100.0))
+	_death_anim_time = maxf(AnimUtil.anim_duration(sf, "death"), 0.3)
 	var cell: Array = spec.get("cell", [128, 128])
 	var cell_h := float(cell[1])
 	_anim = AnimatedSprite2D.new()
@@ -89,21 +94,59 @@ func set_rally(p: Vector2) -> void:
 func _set_anim(state: String) -> void:
 	if _anim == null or not _anim.sprite_frames.has_animation(state):
 		return
+	if _hurt_left > 0.0 and state != "death" and state != "hurt":
+		_pending_state = state
+		return
 	if _anim.animation == state and _anim.is_playing():
 		return
 	_anim.play(state)
 
+## 受击：有 hurt 播 hurt 后回原状态；缺 hurt 回退 idle（不崩）
+func _play_hurt() -> void:
+	if _anim == null or not _alive or _hurt_cd > 0.0:
+		return
+	_hurt_cd = 0.22
+	var sf := _anim.sprite_frames
+	if sf.has_animation("hurt"):
+		_pending_state = "idle"
+		_hurt_left = maxf(AnimUtil.anim_duration(sf, "hurt"), 0.08) + 0.02
+		_anim.play("hurt")
+	elif sf.has_animation("idle"):
+		_pending_state = "idle"
+		_hurt_left = 0.12
+		_anim.play("idle")
+
+func _resume_after_hurt() -> void:
+	_hurt_left = 0.0
+	var next := _pending_state
+	_pending_state = ""
+	if next == "" or next == "hurt":
+		next = "idle"
+	_set_anim(next)
+
 func _process(delta: float) -> void:
+	# 兵营被冰封：士兵停手不动、阵亡复活倒计时也暂停（冰封对兵营真实生效）
+	var frozen := tower != null and is_instance_valid(tower) and tower.is_frozen()
 	if not _alive:
-		if _dead_anim_left > 0.0:
+		if _dead_anim_left > 0.0 and not frozen:
 			_dead_anim_left -= delta
 			if _dead_anim_left <= 0.0:
 				visible = false
-		_respawn_left -= delta
-		if _respawn_left <= 0.0:
-			_revive()
+		if not frozen:
+			_respawn_left -= delta
+			if _respawn_left <= 0.0:
+				_revive()
+		return
+	if frozen:
+		_set_anim("idle")
 		return
 
+	if _hurt_cd > 0.0:
+		_hurt_cd -= delta
+	if _hurt_left > 0.0:
+		_hurt_left -= delta
+		if _hurt_left <= 0.0:
+			_resume_after_hurt()
 	if _flash > 0.0:
 		_flash -= delta
 		if _flash <= 0.0 and _anim != null:
@@ -124,8 +167,13 @@ func _process(delta: float) -> void:
 		else:
 			_face(_target.global_position.x - position.x)
 			if _attack_cd <= 0.0:
-				_attack_cd = 1.0 / maxf(attack_rate, 0.05)
+				# 攻击间隔按兵营当前实际攻速（含灰猎手压制 / 符文祭司·鲁斯光环）
+				var rate := attack_rate
+				if tower != null and is_instance_valid(tower):
+					rate = tower.current_attack_rate(tower.stats())
+				_attack_cd = 1.0 / maxf(rate, 0.05)
 				_set_anim("attack")
+				AudioManager.play_fire(&"barracks", _fire_tier())
 				_target.apply_damage(damage, Combat.DamageType.PHYSICAL, self)
 	else:
 		var back := rally - position
@@ -135,6 +183,12 @@ func _process(delta: float) -> void:
 			_set_anim("walk")
 		else:
 			_set_anim("idle")
+
+## 兵营开火音分档：满级（或 W3 已选分支）走 tier2
+func _fire_tier() -> int:
+	if tower != null and is_instance_valid(tower) and tower.data != null and tower.level >= tower.data.max_level():
+		return 2
+	return 1
 
 func _face(dx: float) -> void:
 	if absf(dx) > 2.0:
@@ -161,17 +215,21 @@ func take_damage(amount: float) -> void:
 	if not _alive:
 		return
 	hp -= amount
-	_flash = 0.08
+	_flash = Feel.HIT_FLASH_TIME
 	if _anim != null:
 		_anim.self_modulate = Color(2.6, 2.6, 2.6)
 	if hp <= 0.0:
 		_die()
+	else:
+		_play_hurt()
 	queue_redraw()
 
 func _die() -> void:
 	_alive = false
+	_hurt_left = 0.0
+	_pending_state = ""
 	_respawn_left = RESPAWN_TIME
-	_dead_anim_left = DEATH_ANIM_TIME
+	_dead_anim_left = _death_anim_time
 	_set_anim("death")
 	if _anim != null:
 		_anim.self_modulate = Color.WHITE
