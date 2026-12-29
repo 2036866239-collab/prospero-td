@@ -6,8 +6,6 @@ extends Node2D
 
 const SPRITE_PATH := "res://assets/original/sprites/tower_ts_pyramid_nexus.png"
 const SPRITE_REL := "sprites/tower_ts_pyramid_nexus.png"
-const FX_NOVA := "res://assets/original/fx/nova_ring.png"
-const FX_EXPLOSION := "res://assets/original/fx/explosion_arcane.png"
 const BEAM_COLOR := Color(1.0, 0.85, 0.4)
 
 var charge_time := 10.0
@@ -115,8 +113,7 @@ func _spawn_beam(enemy: Enemy) -> void:
 	var beam := BeamFx.new()
 	beam.setup(from, to, BEAM_COLOR, 0.32, 26.0)
 	parent.add_child(beam)
-	Fx.burst(parent, FX_NOVA, to, 170.0, 0.3, 0.3, 1.0)
-	Fx.burst(parent, FX_EXPLOSION, to, 110.0, 0.22, 0.6, 1.15)
+	Feel.heavy_hit(to, 85.0, BEAM_COLOR, {"hitstop_ms": 60.0, "shake_strength": 6.0, "flash_alpha": 0.12, "boom_sound": false, "parent": parent})
 
 func _draw() -> void:
 	# 脚影

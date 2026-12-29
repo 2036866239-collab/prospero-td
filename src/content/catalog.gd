@@ -176,8 +176,10 @@ static func _tower_barracks() -> TowerData:
 	d.muzzle_fx_size = 24.0
 	_apply_building(d, "tower_barracks", "tower_ts_rubric_marine.png", 160.0)
 	var l1 := _make_level(110, 14.0, 0.95, 130.0, Combat.DamageType.PHYSICAL)
+	l1.can_hit_air = false
 	l1.soldier_hp = 110.0
 	var l2 := _make_level(130, 22.0, 1.05, 140.0, Combat.DamageType.PHYSICAL)
+	l2.can_hit_air = false
 	l2.soldier_hp = 170.0
 	var levels: Array[TowerLevel] = [l1, l2]
 	d.levels = levels

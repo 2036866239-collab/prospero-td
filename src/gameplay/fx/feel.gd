@@ -86,10 +86,10 @@ const RECOIL_PX := {
 	&"flame_brazier": 3.0,
 }
 ## 塔顶小人开火帧时间（秒，来自 v2 动画清单）：
-## ts_gunner 两连发 开火 f2/f4（0.167 / 0.333s）；ts_sorcerer 释放 f3（0.25s）
+## ts_gunner 开火 f2（0.167s）；ts_sorcerer 释放 f3（0.25s）
 const FIGURE_FIRE_DELAYS := {
-	&"rubric_marine": [0.167, 0.333],
-	&"sorcerer": [0.25],
+	&"rubric_marine": 0.167,
+	&"sorcerer": 0.25,
 }
 
 static var deterministic := false
@@ -247,8 +247,7 @@ static func heavy_hit(origin: Vector2, radius: float, color: Color, opts: Dictio
 ## 塔开始一次攻击（由 Tower._process 在冷却就绪并锁定目标后调用）：
 ## ① 塔顶小人按目标左右 flip_h 并播放 attack 动作；② 按清单开火帧回调 fire_frame——
 ## 弹道生成/伤害结算/开火音/枪口焰/后坐全部在开火帧那一刻发生（先动作后开火，因果一致）；
-## 炮台 ts_gunner 两连发 f2/f4（0.167/0.333s）：f2 真正开火，f4 只补第二枪口焰（不重复伤害）；
-## 巫师 ts_sorcerer 释放 f3（0.25s）；其余塔即时（0s）。
+## 炮台在 f2 开火，巫师在 f3 释放；无塔顶动画的塔即时开火。
 static func tower_begin_attack(tower, target: Enemy, st: TowerLevel) -> void:
 	if tower == null or not is_instance_valid(tower) or tower.data == null:
 		return
@@ -260,54 +259,32 @@ static func tower_begin_attack(tower, target: Enemy, st: TowerLevel) -> void:
 		fig.play("attack")
 		# 攻击动作时长按清单 frames.attack / fps.attack（ts_gunner/ts_sorcerer = 0.667s）
 		tower.set("_figure_attack_left", maxf(AnimUtil.anim_duration(fig.sprite_frames, "attack"), 0.1))
-	var delays: Array = [0.0]
-	if fig != null and FIGURE_FIRE_DELAYS.has(id):
-		delays = FIGURE_FIRE_DELAYS[id]
-	if delays.size() == 1 and float(delays[0]) <= 0.001:
-		fire_frame(tower, target, st, true, true)
+	var delay := float(FIGURE_FIRE_DELAYS.get(id, 0.0)) if fig != null else 0.0
+	if delay <= 0.0:
+		fire_frame(tower, target, st)
 		return
 	var tw: Tween = tower.create_tween()
-	var prev := 0.0
-	for i in delays.size():
-		var d: float = float(delays[i])
-		if d > prev + 0.001:
-			tw.tween_interval(d - prev)
-		prev = d
-		tw.tween_callback(tower.fire_frame_cb.bind(target, st, i == 0, i == 0))
+	tw.tween_interval(delay)
+	tw.tween_callback(tower.fire_frame_cb.bind(target, st))
 
-## 开火帧回调：do_fire=true 时才生成弹道并结算伤害（目标已死/消失则重新索敌；无目标则取消并退冷却）；
-## 无论是否开火都播该帧的视觉脉冲（枪口焰/光点/蓄力环；first 带后坐）。
-static func fire_frame(tower, target, st: TowerLevel, first: bool, do_fire: bool) -> void:
-	if tower == null or not is_instance_valid(tower) or tower.data == null:
+static func fire_frame(tower, target, st: TowerLevel) -> void:
+	if tower == null or not is_instance_valid(tower) or tower.data == null or tower.is_frozen():
 		return
-	if tower.is_frozen():
+	var tgt = target
+	if tgt == null or not is_instance_valid(tgt) or not tgt.is_alive() or tower.global_position.distance_to(tgt.global_position) > st.attack_range + 1.0:
+		tgt = tower._acquire_target()
+	if tgt == null:
+		tower.set("_cooldown", minf(float(tower.get("_cooldown")), st.attack_rate * 0.15))
 		return
-	var id: StringName = tower.data.id
-	if do_fire:
-		var tgt = target
-		if tgt == null or not is_instance_valid(tgt) or not tgt.is_alive():
-			tgt = tower._acquire_target()
-		if tgt == null:
-			tower.set("_cooldown", minf(float(tower.get("_cooldown")), 0.15))   # 取消开火并退冷却
-			return
-		if tower.global_position.distance_to(tgt.global_position) > st.attack_range + 1.0:
-			tgt = tower._acquire_target()
-			if tgt == null:
-				tower.set("_cooldown", minf(float(tower.get("_cooldown")), 0.15))
-				return
-		var fig: AnimatedSprite2D = tower.get("_figure")
-		if fig != null:
-			fig.flip_h = tgt.global_position.x < tower.global_position.x
-		tower._fire(tgt, st)
-		# 开火音分档：tier2 = 满级或已选分支（W3 branch_id）
-		var bid = tower.get("branch_id")
-		var has_branch: bool = bid != null and String(bid) != ""
-		var tier := 2 if (tower.level >= tower.data.max_level() or has_branch) else 1
-		AudioManager.play_fire(id, tier)
-	fire_frame_fx(tower, first)
+	var fig: AnimatedSprite2D = tower.get("_figure")
+	if fig != null:
+		fig.flip_h = tgt.global_position.x < tower.global_position.x
+	tower._fire(tgt, st)
+	var tier := 2 if tower.level >= tower.data.max_level() else 1
+	AudioManager.play_fire(tower.data.id, tier)
+	fire_frame_fx(tower)
 
-## 单个开火帧的视觉脉冲：枪口焰（炮台两连发各一次）/ 巫师光点 / 新星·霜·火蓄力环；first=true 时带后坐回弹
-static func fire_frame_fx(tower, first: bool) -> void:
+static func fire_frame_fx(tower) -> void:
 	if tower == null or not is_instance_valid(tower) or tower.data == null:
 		return
 	var id: StringName = tower.data.id
@@ -321,8 +298,6 @@ static func fire_frame_fx(tower, first: bool) -> void:
 			var top: Vector2 = tower.global_position + Vector2(0.0, -tower.data.display_height * 0.86)
 			ring.setup(top, 46.0, tower_color(id), 0.24)
 			fx_parent.add_child(ring)
-	if not first:
-		return
 	var sprite: Sprite2D = tower.get("_sprite")
 	if sprite == null:
 		return

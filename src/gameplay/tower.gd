@@ -141,20 +141,21 @@ func _process(delta: float) -> void:
 			_unfreeze()
 		return
 
-	_cooldown = maxf(_cooldown - delta, 0.0)
+	var st := stats()
 	if _cooldown > 0.0:
-		return
+		_cooldown = maxf(_cooldown - delta * maxf(current_attack_rate(st), 0.05), 0.0)
+		if _cooldown > 0.0:
+			return
 	var target := _acquire_target()
 	if target == null:
 		return
-	var st := stats()
-	_cooldown = 1.0 / maxf(current_attack_rate(st), 0.05)
+	_cooldown = 1.0
 	# 先走动作前摇/开火帧，弹道与伤害在开火帧回调里发生（见 Feel.fire_frame）
 	Feel.tower_begin_attack(self, target, st)
 
 ## 开火帧回调（由 Feel.tower_begin_attack 的补间触发）
-func fire_frame_cb(target: Enemy, st: TowerLevel, first: bool, do_fire: bool) -> void:
-	Feel.fire_frame(self, target, st, first, do_fire)
+func fire_frame_cb(target: Enemy, st: TowerLevel) -> void:
+	Feel.fire_frame(self, target, st)
 
 ## 当前实际攻速（基础 × 减益 × 光环）。塔处于被冰封时返回 0（不参与 firing）。
 func current_attack_rate(st: TowerLevel) -> float:

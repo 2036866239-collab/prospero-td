@@ -41,6 +41,14 @@ const VIEW_SIZE := Vector2(1792, 1008)
 const ICON_GOLD := "res://assets/original/ui/icon_gold.png"
 const ICON_GATE := "res://assets/original/ui/icon_lives.png"
 const ICON_RUSH := "res://assets/original/ui/icon_rush.png"
+const BUILD_ROLES := {
+	&"rubric_marine": "单体",
+	&"sorcerer": "溅射",
+	&"pyramid_nexus": "范围伤害",
+	&"frost_spire": "范围减速",
+	&"flame_brazier": "范围灼烧",
+	&"barracks": "地面阻挡",
+}
 
 var _root: Control
 
@@ -92,6 +100,7 @@ var _overlay_title: Label
 var _overlay_sub: Label
 var _overlay_stats: Label
 
+var _selected_slot: TowerSlot
 var _selected_tower: Tower = null
 var _current_gold := 0
 var _gate_value := 0
@@ -183,7 +192,7 @@ func _build_top_center() -> void:
 	var awk_hb := HBoxContainer.new()
 	awk_hb.alignment = BoxContainer.ALIGNMENT_CENTER
 	awk_hb.add_theme_constant_override("separation", 10)
-	var awk_title := UiStyle.make_label("原体之怒", 20, UiStyle.PARCHMENT)
+	var awk_title := UiStyle.make_label("原体之怒 · 末波触发", 20, UiStyle.PARCHMENT)
 	awk_hb.add_child(awk_title)
 	_awake_bar = ProgressBar.new()
 	_awake_bar.custom_minimum_size = Vector2(250, 22)
@@ -247,7 +256,7 @@ func _build_hint() -> void:
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(panel)
 	_hint_panel = panel
-	var lbl := UiStyle.make_label("左键点击金色塔位建塔 · 点击塔查看/升级/出售 · 右键或 Esc 取消选中", 18, UiStyle.PARCHMENT)
+	var lbl := UiStyle.make_label("点击符文塔位建造 · 点击塔查看或升级 · 右键 / Esc 取消", 20, UiStyle.PARCHMENT)
 	panel.add_child(lbl)
 	panel.reset_size()
 	panel.position = Vector2(16, VIEW_SIZE.y - panel.size.y - 14.0)
@@ -325,14 +334,27 @@ func _make_tower_card(td: TowerData) -> Button:
 	name_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vb.add_child(name_l)
 
+	var role_l := UiStyle.make_label(BUILD_ROLES[td.id], 17, UiStyle.PARCHMENT)
+	role_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vb.add_child(role_l)
+
 	var cost_l := UiStyle.make_label("%d 金" % td.build_cost(), 17, UiStyle.GOLD)
 	cost_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vb.add_child(cost_l)
 
 	b.set_meta("icon", icon)
 	b.set_meta("cost_label", cost_l)
+	var radius := td.get_level(0).attack_range if td.id != &"barracks" else 0.0
+	if td.id == &"barracks":
+		b.tooltip_text = "士兵前往附近已开放的路线拦截，没有以塔位为中心的固定射程。"
+	b.mouse_entered.connect(_set_build_preview.bind(radius))
+	b.mouse_exited.connect(_set_build_preview.bind(0.0))
 	b.pressed.connect(func(): EventBus.build_requested.emit(td))
 	return b
+
+func _set_build_preview(radius: float) -> void:
+	if is_instance_valid(_selected_slot):
+		_selected_slot.preview_range = radius if _build_bar.visible and not _ui_locked() else 0.0
 
 # ---------------------------------------------------------------- 塔面板
 
@@ -350,7 +372,7 @@ func _build_tower_panel() -> void:
 	_tower_stats_label = UiStyle.make_label("", 18, UiStyle.PARCHMENT)
 	vb.add_child(_tower_stats_label)
 
-	_tower_desc_label = UiStyle.make_label("", 16, UiStyle.DIM)
+	_tower_desc_label = UiStyle.make_label("", 18, UiStyle.PARCHMENT)
 	_tower_desc_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_tower_desc_label.custom_minimum_size = Vector2(340, 0)
 	vb.add_child(_tower_desc_label)
@@ -373,7 +395,7 @@ func _build_tower_panel() -> void:
 	vb.add_child(_sell_button)
 
 	_tower_panel.reset_size()
-	_tower_panel.position = Vector2(VIEW_SIZE.x - _tower_panel.size.x - 16.0, 112.0)
+	_tower_panel.position = Vector2(VIEW_SIZE.x - _tower_panel.size.x - 16.0, 226.0)
 
 # ---------------------------------------------------------------- 结算浮层
 
@@ -491,6 +513,7 @@ func _set_gameplay_hud_visible(show_hud: bool) -> void:
 		if p != null:
 			p.visible = show_hud
 	if not show_hud:
+		_set_build_preview(0.0)
 		_build_bar.visible = false
 		_tower_panel.visible = false
 		_toast_panel.visible = false
@@ -616,6 +639,8 @@ func _on_cutscene_line(text: String) -> void:
 	tw.tween_property(_subtitle, "modulate:a", 1.0, 0.22)
 
 func _on_selection_changed(kind: String, target) -> void:
+	_set_build_preview(0.0)
+	_selected_slot = target as TowerSlot
 	match kind:
 		"slot":
 			_selected_tower = null
@@ -734,10 +759,10 @@ func _play_banner_queue() -> void:
 		_banner.add_theme_color_override("font_color", item["color"])
 		_banner.visible = true
 		_banner.modulate.a = 0.0
-		var tw_in := create_tween()
+		var tw_in := create_tween().set_ignore_time_scale(true)
 		tw_in.tween_property(_banner, "modulate:a", 1.0, 0.18)
-		await get_tree().create_timer(1.05).timeout
-		var tw_out := create_tween()
+		await get_tree().create_timer(1.05, true, false, true).timeout
+		var tw_out := create_tween().set_ignore_time_scale(true)
 		tw_out.tween_property(_banner, "modulate:a", 0.0, 0.25)
 		await tw_out.finished
 		_banner.visible = false
@@ -820,6 +845,7 @@ func _on_pause_pressed() -> void:
 	var will_pause := not get_tree().paused
 	get_tree().paused = will_pause
 	_paused_local = will_pause
+	_set_build_preview(0.0)
 	_pause_button.text = "继续" if will_pause else "暂停"
 	_refresh_affordability()
 	_rush_button.disabled = _ui_locked()

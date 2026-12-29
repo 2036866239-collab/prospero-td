@@ -14,6 +14,10 @@ var occupied := false
 var selected := false
 var hovered := false
 var tower: Tower = null
+var preview_range := 0.0:
+	set(value):
+		preview_range = value
+		queue_redraw()
 
 var _t := 0.0
 
@@ -30,8 +34,14 @@ func _draw() -> void:
 	if occupied:
 		return
 	var active := selected or hovered
+	if selected and preview_range > 0.0:
+		draw_circle(Vector2.ZERO, preview_range, Color(GOLD, 0.07), true, -1.0, true)
+		draw_arc(Vector2.ZERO, preview_range, 0.0, TAU, 96, Color(DARK, 0.6), 5.0, true)
+		for i in 36:
+			var a := TAU * float(i) / 36.0
+			draw_arc(Vector2.ZERO, preview_range, a, a + TAU * 0.65 / 36.0, 4, GOLD, 3.0, true)
 	var pulse := 0.5 + 0.5 * sin(_t * (4.6 if active else 1.9))
-	var bright := 1.0 if active else 0.66
+	var bright := 1.0 if active else 0.88
 	# 1) 地面柔光（多层衰减，非实心圆）
 	var glow_r := 54.0 + (3.0 if active else 1.5) * pulse
 	draw_circle(Vector2.ZERO, glow_r, Color(GOLD.r, GOLD.g, GOLD.b, (0.10 if active else 0.05) + 0.05 * pulse * bright))

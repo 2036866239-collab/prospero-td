@@ -61,6 +61,7 @@ var _hp_show_left := 0.0       # 受伤后血条只显示 2 秒
 
 # 兵营士兵阻挡
 var _blocked := false
+var _charge_hit := false
 var _melee_cd := 0.0
 
 # 灰猎手对射
@@ -281,6 +282,11 @@ func _process(delta: float) -> void:
 				soldier.take_damage(maxf(data.melee_damage, 3.0))
 			_update_bob_stop(delta)
 			return
+	elif data.id == &"thunderwolf" and not _charge_hit:
+		var soldier := _find_blocking_soldier()
+		if soldier != null:
+			_charge_hit = true
+			soldier.take_damage(data.melee_damage)
 	if _blocked:
 		_blocked = false
 		_melee_cd = 0.35
@@ -436,10 +442,15 @@ func _spawn_damage_text(dealt: float, type: Combat.DamageType) -> void:
 
 ## 灼烧（固定 0.25s tick 的能量持续伤害），取较高值刷新；新挂上时从完整 0.25s 开始计
 func apply_burn(dps: float, duration: float) -> void:
+	if _burn_left > 0.0 and dps < _burn_dps:
+		return
 	if _burn_left <= 0.0:
 		_burn_tick_left = BURN_TICK
-	_burn_dps = maxf(_burn_dps, dps)
-	_burn_left = maxf(_burn_left, duration)
+	if dps > _burn_dps:
+		_burn_left = duration
+	else:
+		_burn_left = maxf(_burn_left, duration)
+	_burn_dps = dps
 
 ## 单次灼烧 tick：能量伤害（Food 抗性/反灵能等按 EnemyData 结算）；只出橙红小火星 + 走 0.32s 合并伤害飘字
 func _apply_burn_tick(dps: float) -> void:

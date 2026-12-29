@@ -18,7 +18,6 @@ var spawn_point := Vector2.ZERO
 var hp := 100.0
 var max_hp := 100.0
 var damage := 14.0
-var attack_rate := 1.0
 var aggro_range := 130.0
 
 var _alive := true
@@ -76,7 +75,6 @@ func refresh_from_tower(heal_full := false) -> void:
 		return
 	var st := tower.stats()
 	damage = st.damage
-	attack_rate = st.attack_rate
 	aggro_range = st.attack_range
 	max_hp = maxf(st.soldier_hp, 1.0)
 	if heal_full:
@@ -155,7 +153,8 @@ func _process(delta: float) -> void:
 		queue_free()
 		return
 
-	_attack_cd = maxf(_attack_cd - delta, 0.0)
+	if _attack_cd > 0.0:
+		_attack_cd = maxf(_attack_cd - delta * maxf(tower.current_attack_rate(tower.stats()), 0.05), 0.0)
 	_target = _pick_target()
 	if _target != null:
 		var d := position.distance_to(_target.global_position)
@@ -167,11 +166,7 @@ func _process(delta: float) -> void:
 		else:
 			_face(_target.global_position.x - position.x)
 			if _attack_cd <= 0.0:
-				# 攻击间隔按兵营当前实际攻速（含灰猎手压制 / 符文祭司·鲁斯光环）
-				var rate := attack_rate
-				if tower != null and is_instance_valid(tower):
-					rate = tower.current_attack_rate(tower.stats())
-				_attack_cd = 1.0 / maxf(rate, 0.05)
+				_attack_cd = 1.0
 				_set_anim("attack")
 				AudioManager.play_fire(&"barracks", _fire_tier())
 				_target.apply_damage(damage, Combat.DamageType.PHYSICAL, self)

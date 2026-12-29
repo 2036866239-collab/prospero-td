@@ -189,7 +189,7 @@ static func enemies() -> Dictionary:
 				e.aura_psychic_only = true
 				e.melee_damage = 8.0
 			"thunderwolf":
-				e.melee_damage = 0.0
+				e.melee_damage = 12.0
 				e.can_be_blocked = false
 			"terminator":
 				e.melee_damage = 16.0

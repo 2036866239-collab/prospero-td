@@ -7,6 +7,7 @@ extends Node2D
 ##       所有玩法子节点显式设为 PAUSABLE，这样 get_tree().paused 只冻结玩法、不冻结 HUD 与演出。
 
 const SLOT_PICK_RADIUS := 62.0
+const MAP_CENTER := Vector2(1280, 720)
 const ENEMY_PICK_PAD := 18.0
 const SPRITE_SITTING := "res://assets/original/sprites/magnus_sitting.png"
 const SPRITE_AWAKENED := "res://assets/original/sprites/magnus_awakened.png"
@@ -41,6 +42,7 @@ var soldiers_root: Node2D
 var _magnus: Sprite2D
 var _magnus_base_y := 0.0
 var _camera: Camera2D = null
+var _cutscene_shot: TextureRect
 var _magnus_awake := false
 var _magnus_time := 0.0
 var _hovered_slot: TowerSlot = null
@@ -49,6 +51,7 @@ var _finished := false
 var _awakening := false
 var _kills := 0
 var _autotest := false
+var _waves_cleared := 0
 static var _autotest_rounds := 0
 
 const SHAKE_MAX_PX := 18.0        # 分层震屏叠加上限（微震 1~2px ~ 重击 6~14px，叠加 ≤ 18px）
@@ -73,6 +76,10 @@ func _ready() -> void:
 		var w := level.lane_unlock_wave[i] if i < level.lane_unlock_wave.size() else 1
 		_unlocked_lanes[level.lane_names[i]] = w <= 1
 	_build_map()
+	_camera = Camera2D.new()
+	_camera.position = MAP_CENTER
+	add_child(_camera)
+	_camera.make_current()
 
 	economy = Economy.new()
 	economy.name = "Economy"
@@ -147,6 +154,7 @@ func _build_map() -> void:
 	var bg := Sprite2D.new()
 	bg.name = "Background"
 	bg.texture = level.background
+	bg.modulate = Color(0.91, 0.90, 0.88)
 	bg.centered = false
 	world_root.add_child(bg)
 
@@ -237,8 +245,7 @@ func shake(duration: float, strength: float) -> void:
 
 func _update_shake(dt: float) -> void:
 	if _shakes.is_empty():
-		if world_root != null:
-			world_root.position = Vector2.ZERO
+		_apply_shake_offset(Vector2.ZERO)
 		return
 	_shake_clock += dt
 	var amp_sum := 0.0
@@ -251,14 +258,18 @@ func _update_shake(dt: float) -> void:
 		var k: float = float(s["left"]) / maxf(float(s["duration"]), 0.01)
 		amp_sum += float(s["strength"]) * k * k   # 二次缓出，衰减平滑
 	var amp := minf(amp_sum, SHAKE_MAX_PX)
-	if amp <= 0.05 or world_root == null:
-		if world_root != null:
-			world_root.position = Vector2.ZERO
+	if amp <= 0.05:
+		_apply_shake_offset(Vector2.ZERO)
 		return
 	# 双频正弦平滑摆动（避免逐帧纯随机抖动）
 	var ox := sin(_shake_clock * 61.0) * 0.6 + sin(_shake_clock * 127.0 + 1.7) * 0.4
 	var oy := sin(_shake_clock * 53.0 + 0.9) * 0.6 + sin(_shake_clock * 113.0 + 2.3) * 0.4
-	world_root.position = Vector2(ox, oy) * amp
+	_apply_shake_offset(Vector2(ox, oy) * amp)
+
+func _apply_shake_offset(offset: Vector2) -> void:
+	_camera.offset = -offset
+	if is_instance_valid(_cutscene_shot):
+		_cutscene_shot.position = offset
 
 func _update_hover() -> void:
 	var target: TowerSlot = null
@@ -279,7 +290,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed:
 		var mb := event as InputEventMouseButton
 		if mb.button_index == MOUSE_BUTTON_LEFT:
-			_handle_left_click(get_global_mouse_position())
+			_handle_left_click(get_canvas_transform().affine_inverse() * mb.position)
 		elif mb.button_index == MOUSE_BUTTON_RIGHT:
 			EventBus.deselect_requested.emit()
 	elif event is InputEventKey and event.pressed and not event.echo:
@@ -295,7 +306,7 @@ func _handle_left_click(pos: Vector2) -> void:
 	# 2) 空塔位 vs 塔：点击点离空塔位中心更近就优先选塔位（修复塔体命中圈抢占相邻空位点击）
 	var slot := _pick_slot(pos)
 	var tower := _pick_tower(pos)
-	if slot != null and (tower == null or pos.distance_to(slot.position) <= pos.distance_to(tower.global_position)):
+	if slot != null and (tower == null or pos.distance_to(slot.global_position) <= pos.distance_to(tower.global_position)):
 		EventBus.slot_clicked.emit(slot)
 		return
 	if tower != null:
@@ -337,7 +348,7 @@ func _pick_slot(point: Vector2) -> TowerSlot:
 	for s in slots:
 		if s.occupied:
 			continue
-		var d := s.position.distance_to(point)
+		var d := s.global_position.distance_to(point)
 		if d < best_d:
 			best_d = d
 			best = s
@@ -400,6 +411,7 @@ func _on_wave_started_log(index: int, total: int, title: String) -> void:
 		index + 1, total, title, economy.gold, economy.gate_hp, _kills, awakening.value])
 
 func _on_wave_cleared_log(index: int) -> void:
+	_waves_cleared += 1
 	# 清波奖励金币
 	if index >= 0 and index < level.wave_clear_gold.size():
 		var bonus: int = level.wave_clear_gold[index]
@@ -482,6 +494,7 @@ func _play_awakening_sequence() -> void:
 	shot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	shot.modulate.a = 0.0
 	layer.add_child(shot)
+	_cutscene_shot = shot
 	# 闪白层（闪电/冲击）
 	var flash := ColorRect.new()
 	flash.color = Color(0.75, 0.95, 1.0, 0.0)
@@ -542,11 +555,6 @@ func _play_awakening_sequence() -> void:
 func _play_awakening_sequence_fallback() -> void:
 	_magnus_awake = true
 	# --- 镜头：从全景推到马格努斯 ---
-	_camera = Camera2D.new()
-	_camera.position = Vector2(1280, 720)
-	_camera.zoom = Vector2.ONE
-	add_child(_camera)
-	_camera.make_current()
 	# 推镜目标：1.8 倍；镜头中心必须夹在世界 2560×1440 内，否则世界边缘外会露出黑边
 	var zoom_target := 1.8
 	var half := Vector2(1280.0 / zoom_target, 720.0 / zoom_target)
@@ -627,7 +635,7 @@ func _play_awakening_sequence_fallback() -> void:
 	tw_end.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
 	tw_end.set_parallel(true)
 	tw_end.tween_property(_camera, "zoom", Vector2.ONE, 0.8).set_trans(Tween.TRANS_CUBIC)
-	tw_end.tween_property(_camera, "position", Vector2(1280, 720), 0.8).set_trans(Tween.TRANS_CUBIC)
+	tw_end.tween_property(_camera, "position", MAP_CENTER, 0.8).set_trans(Tween.TRANS_CUBIC)
 	tw_end.tween_property(dim, "color:a", 0.0, 0.8)
 	if blast_node != null:
 		var tw_fade := create_tween()
@@ -636,9 +644,6 @@ func _play_awakening_sequence_fallback() -> void:
 	await get_tree().create_timer(0.85).timeout
 	dim_layer.queue_free()
 	blast_layer.queue_free()
-	if _camera != null:
-		_camera.queue_free()
-		_camera = null
 
 func _make_blast_sprite(path: String, additive: bool, p_scale := Vector2.ONE) -> Sprite2D:
 	var s := Sprite2D.new()
@@ -772,6 +777,10 @@ func _autotest_shots() -> void:
 
 ## 自测第一次胜利后自动重载场景再跑一局，验证重启/重试路径（EventBus 连接不泄漏、全局状态被清理）
 func _autotest_finish(won: bool) -> void:
+	if won and _waves_cleared != 8:
+		push_error("自测预计清除 8 波，实际清除 %d 波。" % _waves_cleared)
+		get_tree().quit(1)
+		return
 	print("[autotest] RESULT=%s kills=%d gold=%d gate=%d" % ["VICTORY" if won else "DEFEAT", _kills, economy.gold, economy.gate_hp])
 	if "--shots" in OS.get_cmdline_user_args():
 		# 等结算浮层淡入完成，截一张结局图
@@ -825,7 +834,7 @@ func _uitest() -> void:
 	await get_tree().process_frame
 	var towers := Catalog.towers()
 	# 状态1：无选中
-	await _uitest_report("none")
+	var blocked := await _uitest_report("none")
 	# 状态2：选中一个空塔位（建造栏打开）
 	var empty_slot: TowerSlot = null
 	var built_slot: TowerSlot = slots[0]
@@ -841,30 +850,34 @@ func _uitest() -> void:
 	EventBus.slot_clicked.emit(empty_slot)
 	await get_tree().process_frame
 	await get_tree().process_frame
-	await _uitest_report("build_bar")
+	blocked += await _uitest_report("build_bar")
 	# 状态3：选中一座塔（塔面板打开）
 	EventBus.tower_clicked.emit(built_slot.tower)
 	await get_tree().process_frame
 	await get_tree().process_frame
-	await _uitest_report("tower_panel")
-	get_tree().quit(0)
+	blocked += await _uitest_report("tower_panel")
+	get_tree().quit(0 if blocked == 0 else 1)
 
-func _uitest_report(state: String) -> void:
+func _uitest_report(state: String) -> int:
 	await get_tree().process_frame
 	var controls: Array[Control] = []
 	_collect_controls(hud._root, controls)
+	var blocked := 0
 	for i in slots.size():
-		var p: Vector2 = slots[i].position
+		var p := slots[i].get_global_transform_with_canvas().origin
 		var blocker := ""
 		for c in controls:
 			if not c.is_visible_in_tree():
 				continue
 			if c.mouse_filter == Control.MOUSE_FILTER_IGNORE:
 				continue
-			if c.get_global_rect().has_point(p):
+			var local := c.get_global_transform_with_canvas().affine_inverse() * p
+			if Rect2(Vector2.ZERO, c.size).has_point(local):
 				blocker = "%s '%s' rect=%s" % [c.get_class(), c.name, str(c.get_global_rect())]
+				blocked += 1
 				break
 		print("[uitest][%s] slot %d pos=%s -> %s" % [state, i + 1, str(p), ("BLOCKED by " + blocker) if blocker != "" else "free"])
+	return blocked
 
 func _collect_controls(n: Node, out: Array[Control]) -> void:
 	if n is Control:

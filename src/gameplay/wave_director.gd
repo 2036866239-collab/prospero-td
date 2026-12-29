@@ -42,7 +42,8 @@ func setup(p_waves: Array[WaveData], p_enemy_parent: Node2D, p_paths: Array[Path
 	_countdown = first_delay
 	if waves.is_empty():
 		state = State.DONE
-		EventBus.victory.emit.call_deferred()
+		push_error("关卡没有可用的波次配置。")
+		EventBus.defeat.emit.call_deferred()
 	else:
 		state = State.PREP
 
