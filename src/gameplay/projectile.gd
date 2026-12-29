@@ -34,5 +34,5 @@ func _build_sprite(texture_path: String, display_size: float) -> void:
 	_sprite.texture = tex
 	var s := display_size / float(maxi(maxi(tex.get_width(), tex.get_height()), 1))
 	_sprite.scale = Vector2(s, s)
-	_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	add_child(_sprite)

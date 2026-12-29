@@ -30,29 +30,29 @@ func _ready() -> void:
 
 	var vb := VBoxContainer.new()
 	vb.alignment = BoxContainer.ALIGNMENT_CENTER
-	vb.add_theme_constant_override("separation", 18)
+	vb.add_theme_constant_override("separation", 13)
 	center.add_child(vb)
 
-	var title := UiStyle.make_title_label("普罗斯佩罗之焚", 96, UiStyle.GOLD, 20)
+	var title := UiStyle.make_title_label("普罗斯佩罗之焚", 48, UiStyle.GOLD, 7)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vb.add_child(title)
 
-	var sub := UiStyle.make_title_label("战锤 40K 同人塔防 · 荷鲁斯叛乱", 32, UiStyle.PARCHMENT, 10)
+	var sub := UiStyle.make_title_label("战锤 40K 同人塔防 · 荷鲁斯叛乱", 24, UiStyle.PARCHMENT, 4)
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vb.add_child(sub)
 
 	var start := Button.new()
 	start.text = "开始游戏"
-	UiStyle.style_button(start, 34, "primary")
-	start.custom_minimum_size = Vector2(300, 76)
+	UiStyle.style_button(start, 24, "primary")
+	start.custom_minimum_size = Vector2(214, 54)
 	start.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	start.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/prologue.tscn"))
 	vb.add_child(start)
 
 	var footer := UiStyle.make_label(
 			"非官方同人作品（Unofficial fan-made content, not affiliated with Games Workshop）· 仅供学习交流",
-			17, UiStyle.DIM)
+			12, UiStyle.DIM)
 	footer.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	add_child(footer)
-	footer.position = Vector2(0, 1008 - 40)
-	footer.size = Vector2(1792, 30)
+	footer.position = Vector2(0, 720 - 29)
+	footer.size = Vector2(1280, 21)

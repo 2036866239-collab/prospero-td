@@ -20,10 +20,21 @@ const TEX_BTN_PRESSED := "res://assets/ui/btn_metal_pressed.png"
 const TEX_BAR_BG := "res://assets/ui/bar_bg.png"
 const TEX_BAR_FILL := "res://assets/ui/bar_fill.png"
 
-## v3：逻辑屏幕 2560×1440，但全部 UI 仍按 1792×1024 的空间搭建，再整体放大 SCREEN_SCALE 铺满。
-const UI_SIZE := Vector2(1792, 1008)   # 16:9，*1.42857 正好 = 2560×1440，旧 1024 会溢出 22px
+## 清晰度：全项目默认 NEAREST；仅序章漫画 / 过场高清厚涂插画保持线性过滤（按资源路径判断）
+const HD_LINEAR_PATTERNS := ["/comic/", "magnus_rage_closeup", "magnus_rage_awakened"]
+
+static func texture_filter_for(path: String) -> CanvasItem.TextureFilter:
+	for pat in HD_LINEAR_PATTERNS:
+		if path.contains(pat):
+			return CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	return CanvasItem.TEXTURE_FILTER_NEAREST
+
+## 像素 UI：UI 逻辑空间 1280×720（1 逻辑像素 = 2×2 物理像素），根节点整数 ×2 铺满 2560×1440。
+## 字体用开源中文像素字体（缝合像素 Fusion Pixel 12px，OFL），字号只用 12 的整数倍（12 / 24 / 36 / 48）。
+const UI_SIZE := Vector2(1280, 720)
 const SCREEN_SIZE := Vector2(2560, 1440)
-const SCREEN_SCALE := 1.4285714
+const SCREEN_SCALE := 2.0
+const PIXEL_FONT_PATH := "res://assets/ui/fonts/fusion-pixel-12px-proportional-zh_hans.ttf"
 
 static var _theme: Theme = null
 static var _fonts: Dictionary = {}
@@ -34,36 +45,35 @@ static func apply_ui_root(root: Control) -> void:
 	root.scale = Vector2(SCREEN_SCALE, SCREEN_SCALE)
 	root.size = UI_SIZE
 
-static func _font_names() -> PackedStringArray:
-	return PackedStringArray([
-		"Microsoft YaHei", "Microsoft YaHei UI", "SimHei",
-		"Noto Sans CJK SC", "PingFang SC", "sans-serif",
-	])
+## 像素字体（全局唯一字体；标题/正文同字体，靠字号 + 描边区分）
+static func pixel_font() -> Font:
+	if not _fonts.has("pixel"):
+		var f := load(PIXEL_FONT_PATH) as Font
+		if f is FontFile:
+			var ff := f as FontFile
+			ff.antialiasing = TextServer.FONT_ANTIALIASING_NONE
+			ff.hinting = TextServer.HINTING_NONE
+			ff.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_DISABLED
+			ff.force_autohinter = false
+		_fonts["pixel"] = f
+	return _fonts["pixel"]
 
-## 标题/大数字用的粗体字（weight 800）
+## 标题字与正文统一用像素字体（不再使用系统矢量字体）
 static func title_font() -> Font:
-	if not _fonts.has("title"):
-		var f := SystemFont.new()
-		f.font_names = _font_names()
-		f.font_weight = 800
-		_fonts["title"] = f
-	return _fonts["title"]
+	return pixel_font()
 
 static func make_theme() -> Theme:
 	if _theme != null:
 		return _theme
 	var theme := Theme.new()
-	var font := SystemFont.new()
-	font.font_names = _font_names()
-	font.font_weight = 500
-	theme.default_font = font
-	theme.default_font_size = 22
+	theme.default_font = pixel_font()
+	theme.default_font_size = 12
 	_theme = theme
 	return theme
 
 # ---------------------------------------------------------------- 面板
 
-static func make_panel(margin := 14) -> PanelContainer:
+static func make_panel(margin := 10) -> PanelContainer:
 	var p := PanelContainer.new()
 	p.add_theme_stylebox_override("panel", _panel_box(margin))
 	return p
@@ -72,7 +82,7 @@ static func _panel_box(margin: int) -> StyleBox:
 	if ResourceLoader.exists(TEX_PANEL):
 		var sb := StyleBoxTexture.new()
 		sb.texture = load(TEX_PANEL)
-		sb.set_texture_margin_all(28.0)
+		sb.set_texture_margin_all(10.0)
 		sb.set_content_margin_all(float(margin))
 		return sb
 	var flat := StyleBoxFlat.new()
@@ -85,7 +95,7 @@ static func _panel_box(margin: int) -> StyleBox:
 
 # ---------------------------------------------------------------- 文字
 
-static func make_label(text: String, font_size := 22, color := PARCHMENT) -> Label:
+static func make_label(text: String, font_size := 12, color := PARCHMENT) -> Label:
 	var l := Label.new()
 	l.text = text
 	l.add_theme_font_size_override("font_size", font_size)
@@ -94,7 +104,7 @@ static func make_label(text: String, font_size := 22, color := PARCHMENT) -> Lab
 	return l
 
 ## 标题字：800 字重 + 粗描边（深色）
-static func make_title_label(text: String, font_size := 48, color := GOLD, outline_size := 10) -> Label:
+static func make_title_label(text: String, font_size := 24, color := GOLD, outline_size := 3) -> Label:
 	var l := make_label(text, font_size, color)
 	l.add_theme_font_override("font", title_font())
 	l.add_theme_color_override("font_outline_color", Color(0.07, 0.035, 0.02))
@@ -104,7 +114,7 @@ static func make_title_label(text: String, font_size := 48, color := GOLD, outli
 # ---------------------------------------------------------------- 按钮
 
 ## variant: "default" | "primary"（升级等主操作，金色）| "danger"（出售，红棕）
-static func style_button(b: Button, font_size := 22, variant := "default") -> void:
+static func style_button(b: Button, font_size := 12, variant := "default") -> void:
 	b.add_theme_stylebox_override("normal", _btn_box(TEX_BTN, variant, 0))
 	b.add_theme_stylebox_override("hover", _btn_box(TEX_BTN_HOVER, variant, 1))
 	b.add_theme_stylebox_override("pressed", _btn_box(TEX_BTN_PRESSED, variant, 2))
@@ -123,10 +133,10 @@ static func _btn_box(tex_path: String, variant: String, state: int) -> StyleBox:
 	if ResourceLoader.exists(tex_path):
 		var sb := StyleBoxTexture.new()
 		sb.texture = load(tex_path)
-		sb.set_texture_margin_all(15.0)
-		sb.set_content_margin_all(8.0)
-		sb.content_margin_left = 18.0
-		sb.content_margin_right = 18.0
+		sb.set_texture_margin_all(10.0)
+		sb.set_content_margin_all(5.0)
+		sb.content_margin_left = 10.0
+		sb.content_margin_right = 10.0
 		var tint := Color.WHITE
 		match variant:
 			"primary": tint = Color(1.32, 1.1, 0.68)
@@ -156,9 +166,9 @@ static func _btn_box(tex_path: String, variant: String, state: int) -> StyleBox:
 	flat.border_color = GOLD if variant == "primary" else PANEL_BORDER
 	flat.set_border_width_all(2)
 	flat.set_corner_radius_all(10)
-	flat.set_content_margin_all(8.0)
-	flat.content_margin_left = 18.0
-	flat.content_margin_right = 18.0
+	flat.set_content_margin_all(5.0)
+	flat.content_margin_left = 10.0
+	flat.content_margin_right = 10.0
 	return flat
 
 # ---------------------------------------------------------------- 进度条
@@ -167,11 +177,11 @@ static func style_progress(bar: ProgressBar) -> void:
 	if ResourceLoader.exists(TEX_BAR_BG) and ResourceLoader.exists(TEX_BAR_FILL):
 		var bg := StyleBoxTexture.new()
 		bg.texture = load(TEX_BAR_BG)
-		bg.set_texture_margin_all(10.0)
+		bg.set_texture_margin_all(4.0)
 		bg.set_content_margin_all(0.0)
 		var fill := StyleBoxTexture.new()
 		fill.texture = load(TEX_BAR_FILL)
-		fill.set_texture_margin_all(10.0)
+		fill.set_texture_margin_all(4.0)
 		fill.set_content_margin_all(0.0)
 		bar.add_theme_stylebox_override("background", bg)
 		bar.add_theme_stylebox_override("fill", fill)

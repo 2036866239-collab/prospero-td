@@ -43,7 +43,7 @@ func _ready() -> void:
 		_sprite.texture = tex
 		_sprite.scale = Vector2.ONE * (h / float(maxi(tex.get_height(), 1)))
 		_sprite.position = Vector2(0, -h * 0.5 + 10.0)
-		_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		_crystal_top = Vector2(0, -h * 0.72)
 	add_child(_sprite)
 	_ring_base = radius * 0.38

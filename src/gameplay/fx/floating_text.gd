@@ -1,13 +1,13 @@
 class_name FloatingText
 extends Node2D
 ## 飘字（伤害数字 / 金币 / 提示）：上浮 + 淡出后自动销毁。
-## 用 SystemFont（粗体）绘制，支持中文。
+## 用像素字体（UiStyle.pixel_font，原生 12px 网格，取 24 / 36 两档整数倍）绘制，支持中文。
 
 static var _font_cache: Dictionary = {}
 
 var _text := ""
 var _color := Color.WHITE
-var _font_size := 22
+var _font_size := 24
 var _rise := 40.0
 var _duration := 0.6
 var _t := 0.0
@@ -17,12 +17,7 @@ var _text_w := 0.0
 static func _font_for(size: int) -> Font:
 	if _font_cache.has(size):
 		return _font_cache[size]
-	var f := SystemFont.new()
-	f.font_names = PackedStringArray([
-		"Microsoft YaHei", "Microsoft YaHei UI", "SimHei",
-		"Noto Sans CJK SC", "PingFang SC", "sans-serif",
-	])
-	f.font_weight = 700
+	var f := UiStyle.pixel_font()
 	_font_cache[size] = f
 	return f
 
@@ -33,11 +28,11 @@ static func spawn(parent: Node, text: String, pos: Vector2, color := Color.WHITE
 	var ft := FloatingText.new()
 	ft._text = text
 	ft._color = color
-	ft._font_size = font_size
+	ft._font_size = 24 if font_size <= 30 else 36
 	ft._rise = rise
 	ft._duration = duration
-	ft._font = _font_for(font_size)
-	ft._text_w = ft._font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+	ft._font = _font_for(ft._font_size)
+	ft._text_w = ft._font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, ft._font_size).x
 	ft.position = pos
 	ft.z_index = 34
 	parent.add_child(ft)

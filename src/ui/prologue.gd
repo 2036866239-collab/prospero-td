@@ -26,49 +26,49 @@ func _ready() -> void:
 	var margin := MarginContainer.new()
 	add_child(margin)
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	margin.add_theme_constant_override("margin_left", 130)
-	margin.add_theme_constant_override("margin_right", 130)
-	margin.add_theme_constant_override("margin_top", 36)
-	margin.add_theme_constant_override("margin_bottom", 28)
+	margin.add_theme_constant_override("margin_left", 93)
+	margin.add_theme_constant_override("margin_right", 93)
+	margin.add_theme_constant_override("margin_top", 26)
+	margin.add_theme_constant_override("margin_bottom", 20)
 
 	var vb := VBoxContainer.new()
 	vb.alignment = BoxContainer.ALIGNMENT_CENTER
-	vb.add_theme_constant_override("separation", 14)
+	vb.add_theme_constant_override("separation", 10)
 	margin.add_child(vb)
 
 	_page_tex = TextureRect.new()
 	_page_tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_page_tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	_page_tex.custom_minimum_size = Vector2(0, 640)
+	_page_tex.custom_minimum_size = Vector2(0, 457)
 	_page_tex.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_page_tex.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	vb.add_child(_page_tex)
 
-	var cap_panel := UiStyle.make_panel(14)
+	var cap_panel := UiStyle.make_panel(10)
 	vb.add_child(cap_panel)
-	_caption = UiStyle.make_label("", 26, UiStyle.PARCHMENT)
+	_caption = UiStyle.make_label("", 24, UiStyle.PARCHMENT)
 	_caption.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	cap_panel.add_child(_caption)
 
 	var hb := HBoxContainer.new()
-	hb.add_theme_constant_override("separation", 16)
+	hb.add_theme_constant_override("separation", 11)
 	vb.add_child(hb)
 
-	_indicator = UiStyle.make_label("", 22, UiStyle.DIM)
+	_indicator = UiStyle.make_label("", 12, UiStyle.DIM)
 	_indicator.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_indicator.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	hb.add_child(_indicator)
 
 	var skip := Button.new()
 	skip.text = "跳过序章"
-	UiStyle.style_button(skip, 22)
+	UiStyle.style_button(skip, 12)
 	skip.pressed.connect(_finish)
 	hb.add_child(skip)
 
 	_next_button = Button.new()
 	_next_button.text = "下一页"
-	UiStyle.style_button(_next_button, 22, "primary")
+	UiStyle.style_button(_next_button, 12, "primary")
 	_next_button.pressed.connect(_next_page)
 	hb.add_child(_next_button)
 
@@ -86,7 +86,9 @@ func _show_page() -> void:
 		_finish()
 		return
 	var entry: Dictionary = _comic[_index]
-	_page_tex.texture = LevelLoader.tex(ORIGINAL_DIR + String(entry.get("file", "")))
+	var page_path := String(entry.get("file", ""))
+	_page_tex.texture = LevelLoader.tex(ORIGINAL_DIR + page_path)
+	_page_tex.texture_filter = UiStyle.texture_filter_for(page_path)   # 高清厚涂漫画保持线性过滤
 	_caption.text = String(entry.get("caption", ""))
 	_indicator.text = "序章  %d / %d" % [_index + 1, _comic.size()]
 	_next_button.text = "进入战斗" if _index == _comic.size() - 1 else "下一页"

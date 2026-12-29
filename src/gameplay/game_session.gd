@@ -216,7 +216,7 @@ func _apply_magnus_sprite(path: String, display_height: float) -> void:
 	_magnus.scale = Vector2(s, s)
 	# bottom-center 锚点：节点位置 = 脚底中心
 	_magnus.offset = Vector2(0.0, -tex.get_height() * 0.5)
-	_magnus.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST if path.contains("/anim/") else CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	_magnus.texture_filter = UiStyle.texture_filter_for(path)
 
 # ---------------------------------------------------------------- 每帧：震屏 / 呼吸 / 悬停
 

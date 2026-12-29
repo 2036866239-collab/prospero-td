@@ -37,7 +37,7 @@ class EdgeGlow extends Control:
 		draw_polygon(PackedVector2Array([Vector2(w - bw, 0), Vector2(w, 0), Vector2(w, h), Vector2(w - bw, h)]),
 				PackedColorArray([c0, c, c, c0]))
 
-const VIEW_SIZE := Vector2(1792, 1008)
+const VIEW_SIZE := Vector2(1280, 720)
 const ICON_GOLD := "res://assets/original/ui/icon_gold.png"
 const ICON_GATE := "res://assets/original/ui/icon_lives.png"
 const ICON_RUSH := "res://assets/original/ui/icon_rush.png"
@@ -136,53 +136,53 @@ func _ready() -> void:
 # ---------------------------------------------------------------- 顶部
 
 func _build_top_left() -> void:
-	var panel := UiStyle.make_panel(10)
+	var panel := UiStyle.make_panel(7)
 	_panel_tl = panel
-	panel.position = Vector2(16, 16)
+	panel.position = Vector2(11, 11)
 	_root.add_child(panel)
 	var hb := HBoxContainer.new()
-	hb.add_theme_constant_override("separation", 10)
+	hb.add_theme_constant_override("separation", 7)
 	panel.add_child(hb)
 
-	_gold_icon = _make_icon(ICON_GOLD, 42.0)
+	_gold_icon = _make_icon(ICON_GOLD, 30.0)
 	hb.add_child(_gold_icon)
-	_gold_label = UiStyle.make_label("0", 28, UiStyle.GOLD)
-	_gold_label.custom_minimum_size = Vector2(84, 0)
+	_gold_label = UiStyle.make_label("0", 24, UiStyle.GOLD)
+	_gold_label.custom_minimum_size = Vector2(60, 0)
 	hb.add_child(_gold_label)
 
 	var spacer := Control.new()
-	spacer.custom_minimum_size = Vector2(14, 0)
+	spacer.custom_minimum_size = Vector2(10, 0)
 	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hb.add_child(spacer)
 
-	hb.add_child(_make_icon(ICON_GATE, 42.0))
-	_gate_label = UiStyle.make_label("0", 28, UiStyle.PARCHMENT)
-	_gate_label.custom_minimum_size = Vector2(66, 0)
+	hb.add_child(_make_icon(ICON_GATE, 30.0))
+	_gate_label = UiStyle.make_label("0", 24, UiStyle.PARCHMENT)
+	_gate_label.custom_minimum_size = Vector2(47, 0)
 	hb.add_child(_gate_label)
 
 	panel.reset_size()
 
 func _build_top_center() -> void:
-	var panel := UiStyle.make_panel(10)
+	var panel := UiStyle.make_panel(7)
 	_panel_tc = panel
-	panel.custom_minimum_size = Vector2(470, 0)
+	panel.custom_minimum_size = Vector2(336, 0)
 	_root.add_child(panel)
 	var vb := VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 4)
+	vb.add_theme_constant_override("separation", 3)
 	panel.add_child(vb)
 
-	_wave_label = UiStyle.make_title_label("准备阶段", 28, UiStyle.GOLD, 8)
+	_wave_label = UiStyle.make_title_label("准备阶段", 24, UiStyle.GOLD, 3)
 	_wave_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vb.add_child(_wave_label)
 
-	_prep_label = UiStyle.make_label("下一波即将到来", 20, UiStyle.PARCHMENT)
+	_prep_label = UiStyle.make_label("下一波即将到来", 12, UiStyle.PARCHMENT)
 	_prep_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_prep_label.visible = false
 	vb.add_child(_prep_label)
 
 	_rush_button = Button.new()
 	_rush_button.text = "立即开战"
-	UiStyle.style_button(_rush_button, 20)
+	UiStyle.style_button(_rush_button, 12)
 	_rush_button.visible = false
 	_rush_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_rush_button.pressed.connect(func(): EventBus.next_wave_requested.emit())
@@ -191,11 +191,11 @@ func _build_top_center() -> void:
 	# 原体觉醒条
 	var awk_hb := HBoxContainer.new()
 	awk_hb.alignment = BoxContainer.ALIGNMENT_CENTER
-	awk_hb.add_theme_constant_override("separation", 10)
-	var awk_title := UiStyle.make_label("原体之怒 · 末波触发", 20, UiStyle.PARCHMENT)
+	awk_hb.add_theme_constant_override("separation", 7)
+	var awk_title := UiStyle.make_label("原体之怒 · 末波触发", 12, UiStyle.PARCHMENT)
 	awk_hb.add_child(awk_title)
 	_awake_bar = ProgressBar.new()
-	_awake_bar.custom_minimum_size = Vector2(250, 22)
+	_awake_bar.custom_minimum_size = Vector2(179, 16)
 	_awake_bar.show_percentage = false
 	_awake_bar.min_value = 0.0
 	_awake_bar.max_value = 100.0
@@ -203,70 +203,70 @@ func _build_top_center() -> void:
 	_awake_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	UiStyle.style_progress(_awake_bar)
 	awk_hb.add_child(_awake_bar)
-	_awake_value_label = UiStyle.make_label("0 / 100", 19, UiStyle.GOLD)
-	_awake_value_label.custom_minimum_size = Vector2(80, 0)
+	_awake_value_label = UiStyle.make_label("0 / 100", 12, UiStyle.GOLD)
+	_awake_value_label.custom_minimum_size = Vector2(57, 0)
 	awk_hb.add_child(_awake_value_label)
 	vb.add_child(awk_hb)
 
 	panel.reset_size()
-	panel.position = Vector2((VIEW_SIZE.x - panel.size.x) * 0.5, 16.0)
+	panel.position = Vector2((VIEW_SIZE.x - panel.size.x) * 0.5, 11)
 
 func _build_top_right() -> void:
-	var panel := UiStyle.make_panel(10)
+	var panel := UiStyle.make_panel(7)
 	_panel_tr = panel
 	_root.add_child(panel)
 	var hb := HBoxContainer.new()
-	hb.add_theme_constant_override("separation", 10)
+	hb.add_theme_constant_override("separation", 7)
 	panel.add_child(hb)
 
 	_speed_button = Button.new()
 	_speed_button.text = "速度 ×1"
-	UiStyle.style_button(_speed_button, 22)
+	UiStyle.style_button(_speed_button, 12)
 	_speed_button.pressed.connect(_on_speed_pressed)
 	hb.add_child(_speed_button)
 
 	_pause_button = Button.new()
 	_pause_button.text = "暂停"
-	UiStyle.style_button(_pause_button, 22)
+	UiStyle.style_button(_pause_button, 12)
 	_pause_button.pressed.connect(_on_pause_pressed)
 	hb.add_child(_pause_button)
 
 	panel.reset_size()
-	panel.position = Vector2(VIEW_SIZE.x - panel.size.x - 16.0, 16.0)
+	panel.position = Vector2(VIEW_SIZE.x - panel.size.x - 11, 11)
 
 func _build_banner() -> void:
-	_banner = UiStyle.make_title_label("", 46, UiStyle.GOLD, 12)
+	_banner = UiStyle.make_title_label("", 36, UiStyle.GOLD, 4)
 	_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_banner.position = Vector2(0, 196)
-	_banner.size = Vector2(VIEW_SIZE.x, 70)
+	_banner.position = Vector2(0, 140)
+	_banner.size = Vector2(VIEW_SIZE.x, 50)
 	_banner.visible = false
 	_root.add_child(_banner)
 
 func _build_subtitle() -> void:
-	_subtitle = UiStyle.make_title_label("", 40, UiStyle.PARCHMENT, 12)
+	_subtitle = UiStyle.make_title_label("", 36, UiStyle.PARCHMENT, 4)
 	_subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_subtitle.position = Vector2(0, 848)
-	_subtitle.size = Vector2(VIEW_SIZE.x, 70)
+	_subtitle.position = Vector2(0, 606)
+	_subtitle.size = Vector2(VIEW_SIZE.x, 50)
 	_subtitle.visible = false
 	_root.add_child(_subtitle)
 
 func _build_hint() -> void:
-	var panel := UiStyle.make_panel(8)
-	panel.position = Vector2(16, VIEW_SIZE.y - 46)
+	var panel := UiStyle.make_panel(6)
+	panel.position = Vector2(11, VIEW_SIZE.y - 33)
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(panel)
 	_hint_panel = panel
-	var lbl := UiStyle.make_label("点击符文塔位建造 · 点击塔查看或升级 · 右键 / Esc 取消", 20, UiStyle.PARCHMENT)
+	var lbl := UiStyle.make_label("点击符文塔位建造 · 点击塔查看或升级 · 右键 / Esc 取消", 12, UiStyle.PARCHMENT)
 	panel.add_child(lbl)
 	panel.reset_size()
-	panel.position = Vector2(16, VIEW_SIZE.y - panel.size.y - 14.0)
+	panel.position = Vector2(11, VIEW_SIZE.y - panel.size.y - 10)
 
 func _build_toast() -> void:
-	_toast_panel = UiStyle.make_panel(9)
+	_toast_panel = UiStyle.make_panel(6)
 	_toast_panel.visible = false
 	_toast_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(_toast_panel)
-	_toast_label = UiStyle.make_label("", 21, UiStyle.GOLD)
+	_toast_label = UiStyle.make_label("", 12, UiStyle.GOLD)
 	_toast_panel.add_child(_toast_label)
 
 func _build_flash() -> void:
@@ -281,11 +281,11 @@ func _build_flash() -> void:
 	_edge_glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 func _build_boss_bar() -> void:
-	_boss_bar = UiStyle.make_panel(14)
+	_boss_bar = UiStyle.make_panel(10)
 	_boss_bar.visible = false
 	_boss_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(_boss_bar)
-	_boss_label = UiStyle.make_title_label("", 46, Color(1.0, 0.86, 0.5), 12)
+	_boss_label = UiStyle.make_title_label("", 36, Color(1.0, 0.86, 0.5), 4)
 	_boss_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_boss_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_boss_bar.add_child(_boss_label)
@@ -293,11 +293,11 @@ func _build_boss_bar() -> void:
 # ---------------------------------------------------------------- 建造栏
 
 func _build_build_bar() -> void:
-	_build_bar = UiStyle.make_panel(10)
+	_build_bar = UiStyle.make_panel(7)
 	_build_bar.visible = false
 	_root.add_child(_build_bar)
 	var hb := HBoxContainer.new()
-	hb.add_theme_constant_override("separation", 10)
+	hb.add_theme_constant_override("separation", 7)
 	_build_bar.add_child(hb)
 
 	for td in Catalog.towers():
@@ -307,12 +307,12 @@ func _build_build_bar() -> void:
 
 	_build_bar.reset_size()
 	# 靠右下角摆，避开地图中下部的塔位
-	_build_bar.position = Vector2(VIEW_SIZE.x - _build_bar.size.x - 16.0, VIEW_SIZE.y - _build_bar.size.y - 16.0)
+	_build_bar.position = Vector2(VIEW_SIZE.x - _build_bar.size.x - 11, VIEW_SIZE.y - _build_bar.size.y - 11)
 
 func _make_tower_card(td: TowerData) -> Button:
 	var b := Button.new()
-	b.custom_minimum_size = Vector2(128, 146)
-	UiStyle.style_button(b, 17)
+	b.custom_minimum_size = Vector2(91, 104)
+	UiStyle.style_button(b, 12)
 
 	var vb := VBoxContainer.new()
 	vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -325,20 +325,20 @@ func _make_tower_card(td: TowerData) -> Button:
 	icon.texture = td.sprite
 	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	icon.custom_minimum_size = Vector2(66, 66)
+	icon.custom_minimum_size = Vector2(47, 47)
 	icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	vb.add_child(icon)
 
-	var name_l := UiStyle.make_label(td.display_name, 17, UiStyle.PARCHMENT)
+	var name_l := UiStyle.make_label(td.display_name, 12, UiStyle.PARCHMENT)
 	name_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vb.add_child(name_l)
 
-	var role_l := UiStyle.make_label(BUILD_ROLES[td.id], 17, UiStyle.PARCHMENT)
+	var role_l := UiStyle.make_label(BUILD_ROLES[td.id], 12, UiStyle.PARCHMENT)
 	role_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vb.add_child(role_l)
 
-	var cost_l := UiStyle.make_label("%d 金" % td.build_cost(), 17, UiStyle.GOLD)
+	var cost_l := UiStyle.make_label("%d 金" % td.build_cost(), 12, UiStyle.GOLD)
 	cost_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vb.add_child(cost_l)
 
@@ -359,43 +359,43 @@ func _set_build_preview(radius: float) -> void:
 # ---------------------------------------------------------------- 塔面板
 
 func _build_tower_panel() -> void:
-	_tower_panel = UiStyle.make_panel(12)
+	_tower_panel = UiStyle.make_panel(9)
 	_tower_panel.visible = false
 	_root.add_child(_tower_panel)
 	var vb := VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 5)
+	vb.add_theme_constant_override("separation", 4)
 	_tower_panel.add_child(vb)
 
-	_tower_name_label = UiStyle.make_title_label("塔", 24, UiStyle.GOLD, 6)
+	_tower_name_label = UiStyle.make_title_label("塔", 24, UiStyle.GOLD, 2)
 	vb.add_child(_tower_name_label)
 
-	_tower_stats_label = UiStyle.make_label("", 18, UiStyle.PARCHMENT)
+	_tower_stats_label = UiStyle.make_label("", 12, UiStyle.PARCHMENT)
 	vb.add_child(_tower_stats_label)
 
-	_tower_desc_label = UiStyle.make_label("", 18, UiStyle.PARCHMENT)
+	_tower_desc_label = UiStyle.make_label("", 12, UiStyle.PARCHMENT)
 	_tower_desc_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_tower_desc_label.custom_minimum_size = Vector2(340, 0)
+	_tower_desc_label.custom_minimum_size = Vector2(243, 0)
 	vb.add_child(_tower_desc_label)
 
-	_tower_next_label = UiStyle.make_label("", 17, Color(0.68, 0.9, 1.0))
+	_tower_next_label = UiStyle.make_label("", 12, Color(0.68, 0.9, 1.0))
 	_tower_next_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_tower_next_label.custom_minimum_size = Vector2(340, 0)
+	_tower_next_label.custom_minimum_size = Vector2(243, 0)
 	vb.add_child(_tower_next_label)
 
 	_upgrade_button = Button.new()
 	_upgrade_button.text = "升级"
-	UiStyle.style_button(_upgrade_button, 20, "primary")
+	UiStyle.style_button(_upgrade_button, 12, "primary")
 	_upgrade_button.pressed.connect(func(): EventBus.upgrade_requested.emit())
 	vb.add_child(_upgrade_button)
 
 	_sell_button = Button.new()
 	_sell_button.text = "出售"
-	UiStyle.style_button(_sell_button, 19, "danger")
+	UiStyle.style_button(_sell_button, 12, "danger")
 	_sell_button.pressed.connect(func(): EventBus.sell_requested.emit())
 	vb.add_child(_sell_button)
 
 	_tower_panel.reset_size()
-	_tower_panel.position = Vector2(VIEW_SIZE.x - _tower_panel.size.x - 16.0, 226.0)
+	_tower_panel.position = Vector2(VIEW_SIZE.x - _tower_panel.size.x - 11, 161)
 
 # ---------------------------------------------------------------- 结算浮层
 
@@ -429,28 +429,28 @@ func _build_overlay() -> void:
 	_overlay.add_child(center)
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
-	_overlay_panel = UiStyle.make_panel(34)
+	_overlay_panel = UiStyle.make_panel(24)
 	center.add_child(_overlay_panel)
 	var vb := VBoxContainer.new()
 	vb.alignment = BoxContainer.ALIGNMENT_CENTER
-	vb.add_theme_constant_override("separation", 16)
+	vb.add_theme_constant_override("separation", 11)
 	_overlay_panel.add_child(vb)
 
-	_overlay_title = UiStyle.make_title_label("胜利！", 62, UiStyle.GOLD, 14)
+	_overlay_title = UiStyle.make_title_label("胜利！", 48, UiStyle.GOLD, 5)
 	_overlay_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vb.add_child(_overlay_title)
 
-	_overlay_sub = UiStyle.make_label("", 26, UiStyle.PARCHMENT)
+	_overlay_sub = UiStyle.make_label("", 24, UiStyle.PARCHMENT)
 	_overlay_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vb.add_child(_overlay_sub)
 
-	_overlay_stats = UiStyle.make_label("", 22, UiStyle.GOLD)
+	_overlay_stats = UiStyle.make_label("", 12, UiStyle.GOLD)
 	_overlay_stats.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vb.add_child(_overlay_stats)
 
 	var hb := HBoxContainer.new()
 	hb.alignment = BoxContainer.ALIGNMENT_CENTER
-	hb.add_theme_constant_override("separation", 18)
+	hb.add_theme_constant_override("separation", 13)
 	vb.add_child(hb)
 
 	var retry := Button.new()
@@ -563,7 +563,7 @@ func _on_boss_intro_requested(title: String) -> void:
 		return
 	_boss_label.text = title
 	_boss_bar.reset_size()
-	_boss_bar.position = Vector2((VIEW_SIZE.x - _boss_bar.size.x) * 0.5, 296.0)
+	_boss_bar.position = Vector2((VIEW_SIZE.x - _boss_bar.size.x) * 0.5, 211)
 	_boss_bar.visible = true
 	_boss_bar.modulate.a = 0.0
 	if _boss_tween != null and _boss_tween.is_valid():
@@ -773,7 +773,7 @@ func _show_toast(text: String, duration := 2.4) -> void:
 		return
 	_toast_label.text = text
 	_toast_panel.reset_size()
-	_toast_panel.position = Vector2((VIEW_SIZE.x - _toast_panel.size.x) * 0.5, VIEW_SIZE.y - 170.0)
+	_toast_panel.position = Vector2((VIEW_SIZE.x - _toast_panel.size.x) * 0.5, VIEW_SIZE.y - 121)
 	_toast_panel.visible = true
 	_toast_panel.modulate.a = 1.0
 	if _toast_tween != null and _toast_tween.is_valid():
