@@ -6,7 +6,7 @@ extends Node2D
 
 const SPRITE_PATH := "res://assets/original/sprites/tower_ts_pyramid_nexus.png"
 const SPRITE_REL := "sprites/tower_ts_pyramid_nexus.png"
-const BEAM_COLOR := Color(1.0, 0.85, 0.4)
+const BEAM_COLOR := Color(0.45, 0.92, 1.0)   # 与圣所主水晶的青蓝统一（原金色）
 
 var charge_time := 10.0
 var damage := 350.0
