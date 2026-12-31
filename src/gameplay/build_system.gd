@@ -35,6 +35,7 @@ func _ready() -> void:
 	EventBus.build_requested.connect(_on_build_requested)
 	EventBus.upgrade_requested.connect(_on_upgrade_requested)
 	EventBus.sell_requested.connect(_on_sell_requested)
+	EventBus.reinforce_requested.connect(_on_reinforce_requested)
 
 func clear_selection() -> void:
 	_clear_internal()
@@ -133,3 +134,17 @@ func _on_sell_requested() -> void:
 	selected_tower = null
 	EventBus.selection_changed.emit("", null)
 	tower.queue_free()
+
+func _on_reinforce_requested() -> void:
+	if get_tree().paused:
+		return
+	if selected_tower == null or not is_instance_valid(selected_tower):
+		return
+	if not (selected_tower is BarracksTower):
+		return
+	var barracks := selected_tower as BarracksTower
+	if not barracks.has_pending_reinforce():
+		return
+	if economy == null or not economy.spend(BarracksTower.REINFORCE_GOLD_COST):
+		return
+	barracks.instant_reinforce()

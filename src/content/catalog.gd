@@ -84,7 +84,7 @@ static func _tower_bolter() -> TowerData:
 	var levels: Array[TowerLevel] = [
 		_make_level(70, 12.0, 1.02, 210.0, Combat.DamageType.PHYSICAL, 0.0, 470.0),
 		_make_level(90, 20.0, 1.08, 225.0, Combat.DamageType.PHYSICAL, 0.0, 470.0),
-		_make_level(140, 33.0, 1.16, 245.0, Combat.DamageType.PHYSICAL, 0.0, 470.0),
+		_make_level(175, 33.0, 1.16, 245.0, Combat.DamageType.PHYSICAL, 0.0, 470.0),
 	]
 	d.levels = levels
 	return d
@@ -102,7 +102,7 @@ static func _tower_sorcerer() -> TowerData:
 	_place_figure(d, "ts_sorcerer", "tower_sorcerer_lv1.png")
 	var levels: Array[TowerLevel] = [
 		_make_level(100, 30.0, 0.46, 260.0, Combat.DamageType.ENERGY, 76.0, 330.0),
-		_make_level(140, 48.0, 0.50, 280.0, Combat.DamageType.ENERGY, 86.0, 330.0),
+		_make_level(175, 48.0, 0.50, 280.0, Combat.DamageType.ENERGY, 86.0, 330.0),
 	]
 	d.levels = levels
 	return d
@@ -119,7 +119,7 @@ static func _tower_nexus() -> TowerData:
 	_apply_building(d, "tower_pyramid_nexus", "tower_ts_pyramid_nexus.png", 170.0)
 	var levels: Array[TowerLevel] = [
 		_make_level(120, 20.0, 0.50, 190.0, Combat.DamageType.ENERGY),
-		_make_level(150, 33.0, 0.53, 210.0, Combat.DamageType.ENERGY),
+		_make_level(185, 33.0, 0.53, 210.0, Combat.DamageType.ENERGY),
 	]
 	d.levels = levels
 	return d
@@ -137,7 +137,7 @@ static func _tower_frost() -> TowerData:
 	var l1 := _make_level(90, 6.0, 0.38, 195.0, Combat.DamageType.ENERGY)
 	l1.slow_factor = 0.6
 	l1.slow_duration = 2.2
-	var l2 := _make_level(110, 10.0, 0.40, 215.0, Combat.DamageType.ENERGY)
+	var l2 := _make_level(140, 10.0, 0.40, 215.0, Combat.DamageType.ENERGY)
 	l2.slow_factor = 0.5
 	l2.slow_duration = 2.5
 	var levels: Array[TowerLevel] = [l1, l2]
@@ -157,7 +157,7 @@ static func _tower_flame() -> TowerData:
 	var l1 := _make_level(95, 8.0, 0.74, 160.0, Combat.DamageType.ENERGY)
 	l1.burn_dps = 12.0
 	l1.burn_duration = 2.5
-	var l2 := _make_level(120, 12.0, 0.78, 175.0, Combat.DamageType.ENERGY)
+	var l2 := _make_level(150, 12.0, 0.78, 175.0, Combat.DamageType.ENERGY)
 	l2.burn_dps = 20.0
 	l2.burn_duration = 2.5
 	var levels: Array[TowerLevel] = [l1, l2]
@@ -169,7 +169,7 @@ static func _tower_barracks() -> TowerData:
 	var d := TowerData.new()
 	d.id = &"barracks"
 	d.display_name = "千子兵营"
-	d.description = "驻扎 3 名千子战士：就近拦截敌人近战，阵亡后数秒在营门重整复出。狼骑与鲁斯无法被阻挡。"
+	d.description = "驻扎 3 名千子战士：就近拦截敌人近战；阵亡后每 12 秒补员 1 名，也可花 30 金立即补员 1 名。狼骑与鲁斯无法被阻挡。"
 	d.tower_script = BarracksTower
 	d.is_psychic = false
 	d.muzzle_offset = Vector2(0.0, -150.0)
@@ -178,7 +178,7 @@ static func _tower_barracks() -> TowerData:
 	var l1 := _make_level(110, 14.0, 0.95, 130.0, Combat.DamageType.PHYSICAL)
 	l1.can_hit_air = false
 	l1.soldier_hp = 110.0
-	var l2 := _make_level(130, 22.0, 1.05, 140.0, Combat.DamageType.PHYSICAL)
+	var l2 := _make_level(160, 22.0, 1.05, 140.0, Combat.DamageType.PHYSICAL)
 	l2.can_hit_air = false
 	l2.soldier_hp = 170.0
 	var levels: Array[TowerLevel] = [l1, l2]

@@ -1,12 +1,19 @@
 class_name BarracksTower
 extends Tower
 ## 千子兵营（新增防御塔）：不直接开火；在附近路径上选一个集结点，驻扎 3 名千子战士（BarracksSoldier）
-## 自动上前近战拦截敌人。士兵阵亡 5 秒后在兵营门口重新站起。升级会同步强化 3 名士兵（并回满血）。
+## 自动上前近战拦截敌人。士兵阵亡后进入补员队列，每 12 秒补 1 名（3 名全灭需 36 秒回满）。
+## 升级会同步强化 3 名士兵（并回满血）。
 
 const SOLDIER_COUNT := 3
 const SPREAD_SPACING := 28.0
+const REINFORCE_INTERVAL := 12.0   # 补员间隔：一次只补 1 名
+const REINFORCE_GOLD_COST := 30   # 花金币立即补 1 名的价格
 
 var _soldiers: Array[BarracksSoldier] = []
+var _dead_queue: Array[BarracksSoldier] = []
+var _reinforce_left := 0.0
+var _lamps: BarracksLamps = null
+var _lamp_acc := 0.0
 var _rally := Vector2.ZERO
 var _tangent := Vector2.RIGHT
 
@@ -23,10 +30,104 @@ func _ready() -> void:
 		s.setup(self, slot_off, spawn_off)
 		soldier_parent.add_child(s)
 		_soldiers.append(s)
+	_lamps = BarracksLamps.new()
+	_lamps.tower = self
+	_lamps.position = Vector2(0, -data.display_height - 14.0)
+	add_child(_lamps)
 
 ## 兵营不主动开火：关掉父类的索敌/攻击
 func _acquire_target() -> Enemy:
 	return null
+
+func _process(delta: float) -> void:
+	super._process(delta)
+	if is_frozen():
+		return
+	if _has_pending_reinforce():
+		_reinforce_left -= delta
+		if _reinforce_left <= 0.0:
+			_reinforce_one()
+	_lamp_acc += delta
+	if _lamp_acc >= 0.1:
+		_lamp_acc = 0.0
+		if _lamps != null:
+			_lamps.queue_redraw()
+
+func on_soldier_died(s: BarracksSoldier) -> void:
+	if s == null or not is_instance_valid(s) or _dead_queue.has(s):
+		return
+	_dead_queue.append(s)
+	if _reinforce_left <= 0.0:
+		_reinforce_left = REINFORCE_INTERVAL
+
+func _has_pending_reinforce() -> bool:
+	for s in _dead_queue:
+		if s != null and is_instance_valid(s) and not s.is_alive_unit():
+			return true
+	return false
+
+func _reinforce_one() -> void:
+	var idx := -1
+	for i in _dead_queue.size():
+		var s := _dead_queue[i]
+		if s != null and is_instance_valid(s) and not s.is_alive_unit():
+			idx = i
+			break
+	if idx >= 0:
+		var revived: BarracksSoldier = _dead_queue[idx]
+		_dead_queue.remove_at(idx)
+		revived.revive()
+	var has_more := false
+	for i in range(_dead_queue.size() - 1, -1, -1):
+		var s := _dead_queue[i]
+		if s == null or not is_instance_valid(s) or s.is_alive_unit():
+			_dead_queue.remove_at(i)
+		else:
+			has_more = true
+	if has_more:
+		_reinforce_left = REINFORCE_INTERVAL
+	else:
+		_dead_queue.clear()
+		_reinforce_left = 0.0
+
+## 是否有阵亡士兵在等补员队列
+func has_pending_reinforce() -> bool:
+	return _has_pending_reinforce()
+
+## 立即补 1 名（不扣钱，扣钱由 BuildSystem 负责）；复用正常补员逻辑
+func instant_reinforce() -> void:
+	if not _has_pending_reinforce():
+		return
+	_reinforce_one()
+
+func alive_soldier_count() -> int:
+	var n := 0
+	for s in _soldiers:
+		if s != null and is_instance_valid(s) and s.is_alive_unit():
+			n += 1
+	return n
+
+func next_reinforce_seconds() -> float:
+	if _has_pending_reinforce():
+		return maxf(_reinforce_left, 0.0)
+	return 0.0
+
+func reinforce_progress() -> float:
+	if _has_pending_reinforce():
+		return 1.0 - clampf(_reinforce_left / REINFORCE_INTERVAL, 0.0, 1.0)
+	return 0.0
+
+func soldiers_snapshot() -> Array[BarracksSoldier]:
+	var out: Array[BarracksSoldier] = []
+	for s in _soldiers:
+		out.append(s)
+	return out
+
+func dead_queue_order() -> Array[BarracksSoldier]:
+	var out: Array[BarracksSoldier] = []
+	for s in _dead_queue:
+		out.append(s)
+	return out
 
 func _on_level_changed() -> void:
 	super._on_level_changed()

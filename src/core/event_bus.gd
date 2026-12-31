@@ -25,10 +25,15 @@ signal sanctuary_state_changed(ready: bool)
 # --- 波次 / 流程 ---
 signal wave_started(index: int, total: int, title: String)
 signal wave_cleared(index: int)
+signal wave_phase_changed(in_wave: bool)   ## 进入/离开战斗波次（HUD 空位圈降亮）
+signal wave_plan_ready(total: int)   ## 波次总数（HUD 底部时间轴画几格）
 signal lane_unlocked(lane_name: String)
 signal wave_prep_tick(seconds_left: float, rush_bonus: int)
+signal wave_preview_ready(index: int, preview: String, teach: String)   ## 下一波预告（HUD 准备面板显示）
 signal awakening_changed(value: float, max_value: float)
 signal awakening_full
+signal awakening_ready                                    ## 觉醒条攒满，可供玩家提前发动
+signal awakening_trigger_requested                        ## HUD 请求发动原体之怒
 signal awakening_started
 signal cutscene_line(text: String)   ## 演出字幕
 signal victory
@@ -51,6 +56,7 @@ signal selection_changed(kind: String, target)
 signal build_requested(tower_data)
 signal upgrade_requested
 signal sell_requested
+signal reinforce_requested                     ## HUD 请求花金币立即补员
 signal next_wave_requested
 signal speed_requested(multiplier: float)
 signal deselect_requested

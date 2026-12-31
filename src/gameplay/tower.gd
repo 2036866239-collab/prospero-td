@@ -2,7 +2,7 @@ class_name Tower
 extends Node2D
 ## 塔基类：等级与冷却、索敌、升级、范围圈、点击命中、冰封/解冻、攻速减益、负面状态表现。
 ## 子类只需重写 _fire(target, stats) 实现各自攻击方式（由 Feel.fire_frame 在开火帧回调）。
-## 默认索敌：射程内"最靠近终点"（progress 最大）的敌人。
+## 默认索敌：射程内"最靠近终点"（progress 最大）的敌人；可切换为最强（当前生命最高）或最近。
 ## 攻速修正来源：灰猎手对射（apply_rate_debuff）、符文祭司反灵能光环、鲁斯冰霜光环（读 EnemyData.aura_*）。
 
 const SELL_REFUND_RATE := 0.7
@@ -11,10 +11,14 @@ const PICK_BASE_RADIUS := 46.0
 const FROZEN_TINT := Color(0.55, 0.8, 1.0, 0.92)
 const REDRAW_INTERVAL := 0.05   # 动画重绘节流（约 20fps）
 
+enum TargetMode { FIRST, STRONGEST, CLOSEST }
+const TARGET_MODE_NAMES: Array[String] = ["最前", "最强", "最近"]
+
 static var _used_rect_cache: Dictionary = {}
 
 var data: TowerData
 var level := 0
+var target_mode: int = TargetMode.FIRST
 var slot: TowerSlot = null
 var projectile_parent: Node2D = null   ## 由 BuildSystem 注入
 var fx_parent: Node2D = null           ## 由 BuildSystem 注入
@@ -264,21 +268,47 @@ func _unfreeze() -> void:
 
 # ---------------------------------------------------------------- 索敌 / 开火
 
+func cycle_target_mode() -> void:
+	target_mode = (target_mode + 1) % TargetMode.size()
+
 func _acquire_target() -> Enemy:
 	var st := stats()
 	var best: Enemy = null
 	var best_progress := -INF
+	var best_hp := -INF
+	var best_dist := INF
 	for e in Enemy.active:
 		if not is_instance_valid(e) or not e.is_alive():
 			continue
 		if e.data.is_flying and not st.can_hit_air:
 			continue
-		if global_position.distance_to(e.global_position) > st.attack_range:
+		var dist := global_position.distance_to(e.global_position)
+		if dist > st.attack_range:
 			continue
 		var p: float = e.progress()
-		if p > best_progress:
-			best_progress = p
+		var better := false
+		if best == null:
+			better = true
+		else:
+			match target_mode:
+				TargetMode.STRONGEST:
+					if e.hp > best_hp:
+						better = true
+					elif is_equal_approx(e.hp, best_hp) and p > best_progress:
+						better = true
+				TargetMode.CLOSEST:
+					if dist < best_dist:
+						better = true
+					elif is_equal_approx(dist, best_dist) and p > best_progress:
+						better = true
+				_:
+					if p > best_progress:
+						better = true
+		if better:
 			best = e
+			best_progress = p
+			best_hp = e.hp
+			best_dist = dist
 	return best
 
 func _fire(_target: Enemy, _st: TowerLevel) -> void:

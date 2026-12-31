@@ -87,8 +87,12 @@ func _show_page() -> void:
 		return
 	var entry: Dictionary = _comic[_index]
 	var page_path := String(entry.get("file", ""))
-	_page_tex.texture = LevelLoader.tex(ORIGINAL_DIR + page_path)
-	_page_tex.texture_filter = UiStyle.texture_filter_for(page_path)   # 高清厚涂漫画保持线性过滤
+	var base := ORIGINAL_DIR + page_path
+	var pixel_path := base.replace(".png", "_pixel.png")
+	var use_pixel := ResourceLoader.exists(pixel_path)
+	_page_tex.texture = LevelLoader.tex(pixel_path if use_pixel else base)
+	# 像素风新页用 NEAREST；缺失时回退旧厚涂页保持线性过滤
+	_page_tex.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST if use_pixel else UiStyle.texture_filter_for(page_path)
 	_caption.text = String(entry.get("caption", ""))
 	_indicator.text = "序章  %d / %d" % [_index + 1, _comic.size()]
 	_next_button.text = "进入战斗" if _index == _comic.size() - 1 else "下一页"

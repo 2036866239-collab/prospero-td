@@ -1,7 +1,9 @@
 extends Control
-## 主菜单：标题画面 + 开始按钮（先进入序章漫画，再到战斗）。
+## 主菜单：标题画面 + 开始按钮（先进入序章漫画，再到战斗）+ 难度 / 音量 / 全屏设置。
 
 const BANNER := "res://assets/original/backgrounds/banner_title_prospero_pixel.png"
+
+var _difficulty_buttons: Array[Button] = []
 
 func _ready() -> void:
 	theme = UiStyle.make_theme()
@@ -49,6 +51,34 @@ func _ready() -> void:
 	start.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/prologue.tscn"))
 	vb.add_child(start)
 
+	# 难度选择
+	var diff_row := HBoxContainer.new()
+	diff_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	diff_row.add_theme_constant_override("separation", 7)
+	vb.add_child(diff_row)
+	var diff_label := UiStyle.make_label("难度", 12, UiStyle.PARCHMENT)
+	diff_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	diff_row.add_child(diff_label)
+	_difficulty_buttons.clear()
+	for i in GameSettings.DIFFICULTY_NAMES.size():
+		var b := Button.new()
+		b.text = String(GameSettings.DIFFICULTY_NAMES[i])
+		b.pressed.connect(_on_difficulty_pressed.bind(i))
+		diff_row.add_child(b)
+		_difficulty_buttons.append(b)
+	_refresh_difficulty_buttons()
+
+	# 音乐 / 音效音量
+	_add_volume_row(vb, "音乐", GameSettings.music_volume, _on_music_volume_changed)
+	_add_volume_row(vb, "音效", GameSettings.sfx_volume, _on_sfx_volume_changed)
+
+	var fullscreen := Button.new()
+	fullscreen.text = "全屏 / 窗口 (F11)"
+	UiStyle.style_button(fullscreen, 12)
+	fullscreen.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	fullscreen.pressed.connect(func(): GameSettings.toggle_fullscreen())
+	vb.add_child(fullscreen)
+
 	var footer := UiStyle.make_label(
 			"非官方同人作品（Unofficial fan-made content, not affiliated with Games Workshop）· 仅供学习交流",
 			12, UiStyle.DIM)
@@ -56,3 +86,37 @@ func _ready() -> void:
 	add_child(footer)
 	footer.position = Vector2(0, 720 - 29)
 	footer.size = Vector2(1280, 21)
+
+func _add_volume_row(vb: VBoxContainer, title: String, initial: float, handler: Callable) -> void:
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 7)
+	vb.add_child(row)
+	var lbl := UiStyle.make_label(title, 12, UiStyle.PARCHMENT)
+	lbl.custom_minimum_size = Vector2(38, 0)
+	lbl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(lbl)
+	var slider := HSlider.new()
+	slider.min_value = 0.0
+	slider.max_value = 100.0
+	slider.step = 5.0
+	slider.value = round(initial * 100.0)
+	slider.custom_minimum_size = Vector2(160, 0)
+	slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	slider.value_changed.connect(handler)
+	row.add_child(slider)
+
+func _on_difficulty_pressed(i: int) -> void:
+	GameSettings.set_difficulty(i)
+	_refresh_difficulty_buttons()
+
+func _refresh_difficulty_buttons() -> void:
+	for i in _difficulty_buttons.size():
+		var variant := "primary" if i == GameSettings.difficulty else "default"
+		UiStyle.style_button(_difficulty_buttons[i], 12, variant)
+
+func _on_music_volume_changed(v: float) -> void:
+	GameSettings.set_music_volume(v / 100.0)
+
+func _on_sfx_volume_changed(v: float) -> void:
+	GameSettings.set_sfx_volume(v / 100.0)

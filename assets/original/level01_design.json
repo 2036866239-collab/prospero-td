@@ -123,13 +123,13 @@
       "storm_raven": 6
     },
     "wave_clear_gold": [
-      30,
-      35,
-      40,
-      45,
-      55,
-      60,
-      65,
+      20,
+      24,
+      28,
+      32,
+      38,
+      42,
+      46,
       0
     ]
   },
@@ -301,7 +301,7 @@
         {
           "lane": "main",
           "enemy": "terminator",
-          "count": 3,
+          "count": 4,
           "interval": 3.5,
           "delay": 5.0
         },
@@ -343,7 +343,7 @@
         {
           "lane": "main",
           "enemy": "terminator",
-          "count": 4,
+          "count": 5,
           "interval": 3.2,
           "delay": 0.0
         },
@@ -357,8 +357,8 @@
         {
           "lane": "main",
           "enemy": "rune_priest",
-          "count": 1,
-          "interval": 1.0,
+          "count": 2,
+          "interval": 4.0,
           "delay": 13.0
         },
         {
@@ -385,7 +385,7 @@
         {
           "lane": "north",
           "enemy": "storm_raven",
-          "count": 4,
+          "count": 5,
           "interval": 2.2,
           "delay": 6.0
         },
@@ -408,12 +408,12 @@
           "enemy": "leman_russ",
           "count": 1,
           "interval": 1.0,
-          "delay": 8.0
+          "delay": 4.0
         },
         {
           "lane": "main",
           "enemy": "terminator",
-          "count": 3,
+          "count": 4,
           "interval": 3.0,
           "delay": 0.0
         },
@@ -427,7 +427,7 @@
         {
           "lane": "main",
           "enemy": "storm_raven",
-          "count": 4,
+          "count": 5,
           "interval": 2.2,
           "delay": 4.0
         },
@@ -443,7 +443,7 @@
           "enemy": "rune_priest",
           "count": 1,
           "interval": 1.0,
-          "delay": 17.0
+          "delay": 12.0
         },
         {
           "lane": "north",

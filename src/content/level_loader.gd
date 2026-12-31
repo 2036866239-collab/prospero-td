@@ -283,6 +283,7 @@ static func level01() -> LevelData:
 		var w := WaveData.new()
 		w.display_name = String(wsrc.get("name", ""))
 		w.unlock_lane = String(wsrc.get("unlock_lane", ""))
+		w.teach = String(wsrc.get("teach", ""))
 		for gsrc in wsrc.get("groups", []):
 			var g := WaveGroup.new()
 			g.enemy = enemy_map.get(StringName(String(gsrc.get("enemy", ""))))

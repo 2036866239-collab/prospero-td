@@ -94,18 +94,42 @@ var _manifest_tower_fire: Dictionary = {}
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	_ensure_buses()
 	for i in POOL_SIZE:
 		var p := AudioStreamPlayer.new()
+		p.bus = "SFX"
 		add_child(p)
 		_pool.append(p)
 	_music = AudioStreamPlayer.new()
-	_music.bus = "Master"
+	_music.bus = "Music"
 	add_child(_music)
 	_cue = AudioStreamPlayer.new()
-	_cue.bus = "Master"
+	_cue.bus = "Music"
 	add_child(_cue)
 	_ensure_manifest()
 	_wire_events()
+
+## 确保 "Music" / "SFX" 两条总线存在（都送往 Master；已存在则跳过）
+func _ensure_buses() -> void:
+	for bus_name in ["Music", "SFX"]:
+		if AudioServer.get_bus_index(bus_name) < 0:
+			var idx := AudioServer.bus_count
+			AudioServer.add_bus(idx)
+			AudioServer.set_bus_name(idx, bus_name)
+			AudioServer.set_bus_send(idx, "Master")
+
+func set_music_volume(v: float) -> void:
+	_set_bus_volume("Music", v)
+
+func set_sfx_volume(v: float) -> void:
+	_set_bus_volume("SFX", v)
+
+func _set_bus_volume(bus_name: String, v: float) -> void:
+	var idx := AudioServer.get_bus_index(bus_name)
+	if idx < 0:
+		return
+	AudioServer.set_bus_mute(idx, v <= 0.001)
+	AudioServer.set_bus_volume_db(idx, linear_to_db(clampf(v, 0.0001, 1.0)))
 
 # ---------------------------------------------------------------- EventBus（成员方法）
 
@@ -249,7 +273,7 @@ func _dedicated_player(sfx_name: String) -> AudioStreamPlayer:
 	if _dedicated.has(sfx_name):
 		return _dedicated[sfx_name]
 	var p := AudioStreamPlayer.new()
-	p.bus = "Master"
+	p.bus = "SFX"
 	add_child(p)
 	_dedicated[sfx_name] = p
 	return p

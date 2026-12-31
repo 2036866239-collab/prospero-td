@@ -1,8 +1,8 @@
 class_name Sanctuary
 extends Node2D
 ## 金字塔圣所：固定特殊塔（开局已存在，不可拆 / 不可卖 / 不可改建 / 不可升级）。
-## 每 charge_time 秒充能一次；就绪后玩家点击任意敌人 → 对其造成 350 能量伤害（光柱）；
-## 若 auto_delay 秒内未选目标，自动轰击当前进度最靠前的敌人（防呆），然后重新充能。
+## 每 charge_time 秒充能一次；就绪后第一次点敌人选中目标，再点一次确认释放光柱；
+## 若 auto_delay 秒内未释放，自动轰击已选目标（或当前进度最靠前的敌人），然后重新充能。
 
 const SPRITE_PATH := "res://assets/original/sprites/tower_ts_pyramid_nexus.png"
 const SPRITE_REL := "sprites/tower_ts_pyramid_nexus.png"
@@ -15,6 +15,7 @@ var radius := 95.0
 var fx_parent: Node2D = null
 
 var charged := false
+var preview_enemy: Enemy = null
 var _charge_left := 0.0
 var _select_left := 0.0
 var _pulse := 0.0
@@ -51,6 +52,8 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if charged:
 		_pulse += delta
+		if preview_enemy != null and (not is_instance_valid(preview_enemy) or not preview_enemy.is_alive()):
+			preview_enemy = null
 		if _select_left > 0.0:
 			_select_left -= delta
 			if _select_left <= 0.0:
@@ -68,34 +71,47 @@ func is_ready() -> bool:
 func hit_test(point: Vector2) -> bool:
 	return global_position.distance_to(point) <= radius
 
-## 玩家点击了某个敌人：若就绪则立即释放光柱
-func try_fire_at(enemy) -> bool:
+## 玩家点击某个敌人：第一次选中预览，再点同一目标确认释放（返回 true 表示本次点击已被圣所消费）
+func request_fire_at(enemy) -> bool:
 	if not charged or enemy == null or not is_instance_valid(enemy) or not enemy.is_alive():
 		return false
-	_do_fire(enemy)
+	if preview_enemy == enemy:
+		_do_fire(enemy)
+		return true
+	preview_enemy = enemy
+	EventBus.hint_requested.emit("已选中目标：再点一次确认释放光柱（右键 / Esc 取消）")
+	queue_redraw()
 	return true
+
+func cancel_preview() -> void:
+	preview_enemy = null
+	queue_redraw()
 
 func _become_ready() -> void:
 	charged = true
 	_select_left = auto_delay
 	EventBus.sanctuary_state_changed.emit(true)
-	EventBus.hint_requested.emit("圣所就绪：点击任意敌人释放光柱（%.0f 秒后自动释放）" % auto_delay)
+	EventBus.hint_requested.emit("圣所就绪：点敌人选定目标，再点一次释放光柱（%.0f 秒后自动释放）" % auto_delay)
 
 func _auto_fire() -> void:
 	var best: Enemy = null
-	var best_p := -INF
-	for e in Enemy.active:
-		if not is_instance_valid(e) or not e.is_alive():
-			continue
-		if e.progress() > best_p:
-			best_p = e.progress()
-			best = e
+	if preview_enemy != null and is_instance_valid(preview_enemy) and preview_enemy.is_alive():
+		best = preview_enemy
+	else:
+		var best_p := -INF
+		for e in Enemy.active:
+			if not is_instance_valid(e) or not e.is_alive():
+				continue
+			if e.progress() > best_p:
+				best_p = e.progress()
+				best = e
 	if best == null:
 		_select_left = 1.0   # 场上没敌人：保持就绪，1 秒后再找
 		return
 	_do_fire(best)
 
 func _do_fire(enemy: Enemy) -> void:
+	preview_enemy = null
 	charged = false
 	_select_left = 0.0
 	_charge_left = charge_time
@@ -136,3 +152,7 @@ func _draw() -> void:
 		if auto_delay > 0.01:
 			var k := clampf(_select_left / auto_delay, 0.0, 1.0)
 			draw_arc(top, _ring_base * 1.25, -PI * 0.5, -PI * 0.5 + TAU * k, 44, Color(0.6, 0.95, 1.0, 0.95), 5.0, true)
+		if preview_enemy != null and is_instance_valid(preview_enemy) and preview_enemy.is_alive():
+			var lock_pos := preview_enemy.global_position - global_position + Vector2(0, -preview_enemy.data.display_height * 0.45)
+			var lock_r := preview_enemy.data.display_height * 0.55 + 4.0 * (0.5 + 0.5 * sin(_pulse * 5.0))
+			draw_arc(lock_pos, lock_r, 0.0, TAU, 36, Color(0.45, 0.92, 1.0, 0.9), 3.0, true)

@@ -18,6 +18,14 @@ const MAGNUS_THRONE := "res://assets/original/anim/magnus_throne.png"
 const MAGNUS_STAND := "res://assets/original/anim/magnus_stand.png"
 const MAGNUS_RAGE := "res://assets/original/anim/magnus_rage.png"
 const MAGNUS_BLAST := "res://assets/original/anim/magnus_blast.png"
+# 常态（王座）立绘底边渐隐：底部 24% 平滑透明，融进金字塔台面（只在常态生效，觉醒 stand/rage 立绘不渐隐）
+const MAGNUS_FADE_SHADER := """
+shader_type canvas_item;
+uniform float fade_start = 0.76;
+void fragment() {
+	COLOR.a *= 1.0 - smoothstep(fade_start, 1.0, UV.y);
+}
+"""
 # BGM/过场曲路径见 AudioManager.BGM_PATH / CUE_PATH
 
 var level: LevelData
@@ -40,6 +48,7 @@ var fx_root: Node2D
 var soldiers_root: Node2D
 
 var _magnus: Sprite2D
+var _magnus_fade_mat: ShaderMaterial = null
 var _magnus_base_y := 0.0
 var _camera: Camera2D = null
 var _cutscene_shot: TextureRect
@@ -49,6 +58,8 @@ var _hovered_slot: TowerSlot = null
 
 var _finished := false
 var _awakening := false
+var _skip_cutscene := false
+var _skip_arm_at_ms := 0
 var _kills := 0
 var _autotest := false
 var _waves_cleared := 0
@@ -123,11 +134,13 @@ func _ready() -> void:
 	EventBus.defeat.connect(_on_defeat)
 	EventBus.gate_depleted.connect(_on_gate_depleted)
 	EventBus.awakening_full.connect(_on_awakening_full)
+	EventBus.awakening_trigger_requested.connect(_on_awakening_trigger_requested)
 	EventBus.enemy_died.connect(_on_enemy_died_count)
 	EventBus.enemy_spawned.connect(_on_enemy_spawned_feedback)
 	EventBus.enemy_leaked.connect(_on_enemy_leaked_feedback)
 	EventBus.wave_started.connect(_on_wave_started_log)
 	EventBus.wave_cleared.connect(_on_wave_cleared_log)
+	EventBus.wave_phase_changed.connect(_on_wave_phase_changed)
 
 	AudioManager.play_music(AudioManager.BGM_PATH)
 
@@ -174,6 +187,11 @@ func _build_map() -> void:
 	_magnus.z_index = 16
 	var thr_path := MAGNUS_THRONE if ResourceLoader.exists(MAGNUS_THRONE) else SPRITE_SITTING
 	var thr_h := level.magnus_throne_height if ResourceLoader.exists(MAGNUS_THRONE) else 260.0
+	var fade_sh := Shader.new()
+	fade_sh.code = MAGNUS_FADE_SHADER
+	_magnus_fade_mat = ShaderMaterial.new()
+	_magnus_fade_mat.shader = fade_sh
+	_magnus_fade_mat.set_shader_parameter("fade_start", 0.76)
 	_apply_magnus_sprite(thr_path, thr_h)
 	_magnus.position = level.magnus_anchor
 	_magnus_base_y = level.magnus_anchor.y
@@ -217,6 +235,7 @@ func _apply_magnus_sprite(path: String, display_height: float) -> void:
 	# bottom-center 锚点：节点位置 = 脚底中心
 	_magnus.offset = Vector2(0.0, -tex.get_height() * 0.5)
 	_magnus.texture_filter = UiStyle.texture_filter_for(path)
+	_magnus.material = _magnus_fade_mat if path == MAGNUS_THRONE else null
 
 # ---------------------------------------------------------------- 每帧：震屏 / 呼吸 / 悬停
 
@@ -285,6 +304,17 @@ func _update_hover() -> void:
 # ---------------------------------------------------------------- 输入拾取
 
 func _unhandled_input(event: InputEvent) -> void:
+	# 原体之怒演出可跳过（前 1 秒不可跳，防误触）；必须放在暂停/演出提前 return 之前
+	if _awakening and not _finished and not _skip_cutscene and Time.get_ticks_msec() >= _skip_arm_at_ms:
+		var skip_pressed := false
+		if event is InputEventMouseButton and event.pressed:
+			skip_pressed = (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT
+		elif event is InputEventKey and event.pressed and not event.echo:
+			var key := (event as InputEventKey).keycode
+			skip_pressed = key == KEY_SPACE or key == KEY_ENTER
+		if skip_pressed:
+			_skip_cutscene = true
+			return
 	if _finished or _awakening or get_tree().paused:
 		return
 	if event is InputEventMouseButton and event.pressed:
@@ -293,15 +323,19 @@ func _unhandled_input(event: InputEvent) -> void:
 			_handle_left_click(get_canvas_transform().affine_inverse() * mb.position)
 		elif mb.button_index == MOUSE_BUTTON_RIGHT:
 			EventBus.deselect_requested.emit()
+			if sanctuary != null:
+				sanctuary.cancel_preview()
 	elif event is InputEventKey and event.pressed and not event.echo:
 		if (event as InputEventKey).keycode == KEY_ESCAPE:
 			EventBus.deselect_requested.emit()
+			if sanctuary != null:
+				sanctuary.cancel_preview()
 
 func _handle_left_click(pos: Vector2) -> void:
-	# 1) 圣所就绪时，点击任意敌人 → 释放光柱
+	# 1) 圣所就绪时，点敌人选定目标，再点一次确认释放光柱
 	if sanctuary != null and sanctuary.is_ready():
 		var enemy := _pick_enemy(pos)
-		if enemy != null and sanctuary.try_fire_at(enemy):
+		if enemy != null and sanctuary.request_fire_at(enemy):
 			return
 	# 2) 空塔位 vs 塔：点击点离空塔位中心更近就优先选塔位（修复塔体命中圈抢占相邻空位点击）
 	var slot := _pick_slot(pos)
@@ -315,10 +349,12 @@ func _handle_left_click(pos: Vector2) -> void:
 	# 3) 点圣所本体：给出状态提示
 	if sanctuary != null and sanctuary.hit_test(pos):
 		if sanctuary.is_ready():
-			EventBus.hint_requested.emit("圣所已就绪：点击任意敌人释放光柱！")
+			EventBus.hint_requested.emit("圣所已就绪：点敌人选定目标，再点一次释放光柱")
 		else:
 			EventBus.hint_requested.emit("圣所充能中……")
 		return
+	if sanctuary != null:
+		sanctuary.cancel_preview()
 	EventBus.ground_clicked.emit()
 
 func _pick_enemy(pos: Vector2) -> Enemy:
@@ -410,6 +446,11 @@ func _on_wave_started_log(index: int, total: int, title: String) -> void:
 	print("[wave] 第 %d/%d 波「%s」开始 (gold=%d gate=%d kill=%d awakening=%.0f)" % [
 		index + 1, total, title, economy.gold, economy.gate_hp, _kills, awakening.value])
 
+func _on_wave_phase_changed(in_wave: bool) -> void:
+	for s in slots:
+		if is_instance_valid(s):
+			s.combat_dim = in_wave
+
 func _on_wave_cleared_log(index: int) -> void:
 	_waves_cleared += 1
 	# 清波奖励金币
@@ -430,7 +471,7 @@ func _on_gate_depleted() -> void:
 func _check_gate_depleted() -> void:
 	if _finished or _awakening:
 		return
-	if awakening.is_full():
+	if awakening.is_full() or awakening.value >= awakening.max_value:
 		_start_awakening()
 		return
 	EventBus.defeat.emit()
@@ -440,10 +481,17 @@ func _check_gate_depleted() -> void:
 func _on_awakening_full() -> void:
 	_start_awakening()
 
+func _on_awakening_trigger_requested() -> void:
+	if _finished or _awakening:
+		return
+	_start_awakening()
+
 func _start_awakening() -> void:
 	if _finished or _awakening:
 		return
 	_awakening = true
+	_skip_cutscene = false
+	_skip_arm_at_ms = Time.get_ticks_msec() + 1000
 	HitStop.set_blocked(true)
 	HitStop.set_speed(1.0)
 	Engine.time_scale = 1.0
@@ -464,6 +512,18 @@ func _start_awakening() -> void:
 			s.visible = false
 	await _play_awakening_sequence()
 	EventBus.victory.emit()
+
+## 演出可中断等待：按真实帧时间累计，_skip_cutscene 置位时立即返回（GameSession 为 ALWAYS，暂停中照跑）
+func _cutscene_wait(seconds: float) -> void:
+	var left := seconds
+	while left > 0.0 and not _skip_cutscene:
+		await get_tree().process_frame
+		left -= get_process_delta_time()
+
+func _kill_tweens(tweens: Array) -> void:
+	for tw in tweens:
+		if tw != null and tw is Tween and (tw as Tween).is_valid():
+			(tw as Tween).kill()
 
 ## 原体觉醒高潮演出（v3）：镜头推近马格努斯 → 暗场 → 王座→起身→暴怒三态切换 + 字幕台词
 ## → 冲击波 → 字幕结语 → 镜头拉回 → 交给 HUD 结算。全程树处于 paused（GameSession 自身 ALWAYS，所以补间/计时照跑）。
@@ -510,14 +570,29 @@ func _play_awakening_sequence() -> void:
 	tw_a.set_parallel(true)
 	tw_a.tween_property(shot, "modulate:a", 1.0, 0.35)
 	tw_a.tween_property(shot, "scale", Vector2(1.07, 1.07), 2.6).set_trans(Tween.TRANS_SINE)
-	await get_tree().create_timer(0.45).timeout
+	await _cutscene_wait(0.45)
+	if _skip_cutscene:
+		_kill_tweens([tw_a])
+		_cutscene_shot = null
+		layer.queue_free()
+		return
 	EventBus.cutscene_line.emit("马格努斯：「……我看见了火。」")
-	await get_tree().create_timer(2.25).timeout
+	await _cutscene_wait(2.25)
+	if _skip_cutscene:
+		_kill_tweens([tw_a])
+		_cutscene_shot = null
+		layer.queue_free()
+		return
 
 	# ---------- 转场：青色闪白 + 震屏，切到镜头二 ----------
 	flash.color.a = 0.85
 	shake(0.45, 16.0)
-	await get_tree().create_timer(0.12).timeout
+	await _cutscene_wait(0.12)
+	if _skip_cutscene:
+		_kill_tweens([tw_a])
+		_cutscene_shot = null
+		layer.queue_free()
+		return
 	shot.texture = load(KEYART_FULL) as Texture2D
 	shot.scale = Vector2(1.09, 1.09)
 	var tw_f := create_tween()
@@ -528,28 +603,50 @@ func _play_awakening_sequence() -> void:
 	tw_b.tween_property(shot, "scale", Vector2(1.0, 1.0), 3.2).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	EventBus.cutscene_line.emit("马格努斯：「这一次，没有人能再让我沉默！」")
 	# 中段两道细闪电闪白 + 轻震
-	await get_tree().create_timer(0.9).timeout
+	await _cutscene_wait(0.9)
+	if _skip_cutscene:
+		_kill_tweens([tw_a, tw_f, tw_b])
+		_cutscene_shot = null
+		layer.queue_free()
+		return
 	flash.color.a = 0.28
 	var tw_l1 := create_tween()
 	tw_l1.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
 	tw_l1.tween_property(flash, "color:a", 0.0, 0.22)
 	shake(0.18, 7.0)
-	await get_tree().create_timer(1.25).timeout
+	await _cutscene_wait(1.25)
+	if _skip_cutscene:
+		_kill_tweens([tw_a, tw_f, tw_b, tw_l1])
+		_cutscene_shot = null
+		layer.queue_free()
+		return
 	flash.color.a = 0.22
 	var tw_l2 := create_tween()
 	tw_l2.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
 	tw_l2.tween_property(flash, "color:a", 0.0, 0.2)
 	shake(0.15, 6.0)
-	await get_tree().create_timer(0.75).timeout
+	await _cutscene_wait(0.75)
+	if _skip_cutscene:
+		_kill_tweens([tw_a, tw_f, tw_b, tw_l1, tw_l2])
+		_cutscene_shot = null
+		layer.queue_free()
+		return
 
 	# ---------- 收尾：结语字幕 → 渐暗交给结算 ----------
 	EventBus.cutscene_line.emit("普罗斯佩罗仍在燃烧。但千子逃过了灭亡。")
-	await get_tree().create_timer(1.7).timeout
+	await _cutscene_wait(1.7)
+	if _skip_cutscene:
+		_kill_tweens([tw_a, tw_f, tw_b, tw_l1, tw_l2])
+		_cutscene_shot = null
+		layer.queue_free()
+		return
 	var tw_end := create_tween()
 	tw_end.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
 	tw_end.set_parallel(true)
 	tw_end.tween_property(shot, "modulate:a", 0.0, 0.45)
-	await get_tree().create_timer(0.5).timeout
+	await _cutscene_wait(0.5)
+	_kill_tweens([tw_a, tw_f, tw_b, tw_l1, tw_l2, tw_end])
+	_cutscene_shot = null
 	layer.queue_free()
 
 func _play_awakening_sequence_fallback() -> void:
@@ -580,11 +677,19 @@ func _play_awakening_sequence_fallback() -> void:
 	tw_dim.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
 	tw_dim.tween_property(dim, "color:a", 0.42, 0.9)
 	shake(1.6, 9.0)
+	var blast_layer: CanvasLayer = null
+	var tweens: Array[Tween] = [tw_cam, tw_dim]
 
 	# 阶段 1：王座上的马格努斯开口
-	await get_tree().create_timer(1.05).timeout
+	await _cutscene_wait(1.05)
+	if _skip_cutscene:
+		_cleanup_fallback_cutscene(dim_layer, blast_layer, tweens)
+		return
 	EventBus.cutscene_line.emit("马格努斯：「……我看见了火。」")
-	await get_tree().create_timer(1.4).timeout
+	await _cutscene_wait(1.4)
+	if _skip_cutscene:
+		_cleanup_fallback_cutscene(dim_layer, blast_layer, tweens)
+		return
 
 	# 阶段 2：起身
 	var stand_path := MAGNUS_STAND if ResourceLoader.exists(MAGNUS_STAND) else SPRITE_AWAKENED
@@ -592,7 +697,10 @@ func _play_awakening_sequence_fallback() -> void:
 	_apply_magnus_sprite(stand_path, stand_h)
 	shake(0.35, 9.0)
 	EventBus.cutscene_line.emit("马格努斯：「尼凯亚的禁令……我打破了它。」")
-	await get_tree().create_timer(1.45).timeout
+	await _cutscene_wait(1.45)
+	if _skip_cutscene:
+		_cleanup_fallback_cutscene(dim_layer, blast_layer, tweens)
+		return
 
 	# 阶段 3：暴怒 + 冲击波
 	var rage_path := MAGNUS_RAGE if ResourceLoader.exists(MAGNUS_RAGE) else SPRITE_AWAKENED
@@ -601,7 +709,7 @@ func _play_awakening_sequence_fallback() -> void:
 	shake(0.8, 20.0)
 	EventBus.cutscene_line.emit("马格努斯：「这一次，没有人能再让我沉默！」")
 
-	var blast_layer := CanvasLayer.new()
+	blast_layer = CanvasLayer.new()
 	blast_layer.layer = 8
 	add_child(blast_layer)
 	var blast_node: Sprite2D = null
@@ -620,15 +728,23 @@ func _play_awakening_sequence_fallback() -> void:
 		tw_a.set_parallel(true)
 		tw_a.tween_property(add_sprite, "modulate:a", 1.0, 0.25)
 		tw_a.tween_property(alpha_sprite, "modulate:a", 1.0, 0.45)
+		tweens.append(tw_a)
 	if blast_node != null:
 		var tw_b := create_tween()
 		tw_b.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
 		tw_b.tween_property(blast_node, "modulate:a", 1.0, 0.3)
-	await get_tree().create_timer(1.25).timeout
+		tweens.append(tw_b)
+	await _cutscene_wait(1.25)
+	if _skip_cutscene:
+		_cleanup_fallback_cutscene(dim_layer, blast_layer, tweens)
+		return
 
 	# 阶段 4：结语字幕
 	EventBus.cutscene_line.emit("普罗斯佩罗仍在燃烧。但千子逃过了灭亡。")
-	await get_tree().create_timer(1.5).timeout
+	await _cutscene_wait(1.5)
+	if _skip_cutscene:
+		_cleanup_fallback_cutscene(dim_layer, blast_layer, tweens)
+		return
 
 	# --- 收尾：镜头拉回、遮罩与特效淡出 ---
 	var tw_end := create_tween()
@@ -637,13 +753,30 @@ func _play_awakening_sequence_fallback() -> void:
 	tw_end.tween_property(_camera, "zoom", Vector2.ONE, 0.8).set_trans(Tween.TRANS_CUBIC)
 	tw_end.tween_property(_camera, "position", MAP_CENTER, 0.8).set_trans(Tween.TRANS_CUBIC)
 	tw_end.tween_property(dim, "color:a", 0.0, 0.8)
+	tweens.append(tw_end)
 	if blast_node != null:
 		var tw_fade := create_tween()
 		tw_fade.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
 		tw_fade.tween_property(blast_node, "modulate:a", 0.0, 0.9)
-	await get_tree().create_timer(0.85).timeout
+		tweens.append(tw_fade)
+	await _cutscene_wait(0.85)
+	if _skip_cutscene:
+		_cleanup_fallback_cutscene(dim_layer, blast_layer, tweens)
+		return
 	dim_layer.queue_free()
 	blast_layer.queue_free()
+
+## 跳过演出时的清理：停掉补间、镜头立即复位、释放暗场/冲击波层
+func _cleanup_fallback_cutscene(dim_layer: CanvasLayer, blast_layer: CanvasLayer, tweens: Array[Tween]) -> void:
+	_kill_tweens(tweens)
+	if _camera != null:
+		_camera.zoom = Vector2.ONE
+		_camera.position = MAP_CENTER
+	if dim_layer != null and is_instance_valid(dim_layer):
+		dim_layer.queue_free()
+	if blast_layer != null and is_instance_valid(blast_layer):
+		blast_layer.queue_free()
+	_cutscene_shot = null
 
 func _make_blast_sprite(path: String, additive: bool, p_scale := Vector2.ONE) -> Sprite2D:
 	var s := Sprite2D.new()
@@ -688,6 +821,7 @@ func _on_defeat() -> void:
 # ---------------------------------------------------------------- 无头自测（-- --autotest）
 
 func _start_autotest() -> void:
+	GameSettings.difficulty = GameSettings.Difficulty.NORMAL
 	_autotest = true
 	print("[autotest] 第 %d 局启动：自动建塔 + 自动升级 + 自动开波" % (_autotest_rounds + 1))
 	EventBus.enemy_leaked.connect(_on_autotest_leak)

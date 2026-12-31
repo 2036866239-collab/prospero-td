@@ -1,13 +1,12 @@
 class_name BarracksSoldier
 extends Node2D
-## 兵营士兵（千子战士）：守在兵营旁路径的集结点；附近有敌人就上前近战，被打倒数秒后在兵营门口重新站起。
+## 兵营士兵（千子战士）：守在兵营旁路径的集结点；附近有敌人就上前近战，被打倒后等待兵营补员队列重新站起。
 ## 动画来自 anim/ts_warrior_{idle,walk,attack,death}.png（AnimatedSprite2D）；敌人侧通过 BarracksSoldier.active 检测阻挡。
 
 const UNIT_ID := "ts_warrior"
 const MOVE_SPEED := 78.0
 const MELEE_RANGE := 34.0
 const BLOCK_RADIUS := 40.0
-const RESPAWN_TIME := 5.0
 const DEATH_ANIM_TIME := 0.5
 
 static var active: Array[BarracksSoldier] = []
@@ -21,7 +20,6 @@ var damage := 14.0
 var aggro_range := 130.0
 
 var _alive := true
-var _respawn_left := 0.0
 var _attack_cd := 0.0
 var _target: Enemy = null
 var _anim: AnimatedSprite2D = null
@@ -123,18 +121,18 @@ func _resume_after_hurt() -> void:
 	_set_anim(next)
 
 func _process(delta: float) -> void:
-	# 兵营被冰封：士兵停手不动、阵亡复活倒计时也暂停（冰封对兵营真实生效）
-	var frozen := tower != null and is_instance_valid(tower) and tower.is_frozen()
 	if not _alive:
-		if _dead_anim_left > 0.0 and not frozen:
+		if tower == null or not is_instance_valid(tower):
+			queue_free()
+			return
+		# 兵营被冰封：阵亡动画计时暂停（冰封对兵营真实生效）
+		if _dead_anim_left > 0.0 and not tower.is_frozen():
 			_dead_anim_left -= delta
 			if _dead_anim_left <= 0.0:
 				visible = false
-		if not frozen:
-			_respawn_left -= delta
-			if _respawn_left <= 0.0:
-				_revive()
 		return
+	# 兵营被冰封：士兵停手不动（冰封对兵营真实生效）
+	var frozen := tower != null and is_instance_valid(tower) and tower.is_frozen()
 	if frozen:
 		_set_anim("idle")
 		return
@@ -223,13 +221,14 @@ func _die() -> void:
 	_alive = false
 	_hurt_left = 0.0
 	_pending_state = ""
-	_respawn_left = RESPAWN_TIME
 	_dead_anim_left = _death_anim_time
 	_set_anim("death")
 	if _anim != null:
 		_anim.self_modulate = Color.WHITE
+	if tower != null and is_instance_valid(tower):
+		tower.on_soldier_died(self)
 
-func _revive() -> void:
+func revive() -> void:
 	_alive = true
 	visible = true
 	position = spawn_point

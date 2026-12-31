@@ -13,6 +13,7 @@ const DARK := Color(0.10, 0.06, 0.03)
 var occupied := false
 var selected := false
 var hovered := false
+var combat_dim := false   # 战斗进行中（波次 ACTIVE）：空位圈降到 30% 透明度
 var tower: Tower = null
 var preview_range := 0.0:
 	set(value):
@@ -25,6 +26,10 @@ func _ready() -> void:
 	z_index = 2
 
 func _process(delta: float) -> void:
+	var active := selected or hovered
+	var target_a := 1.0 if (not combat_dim or active) else 0.3
+	if not is_equal_approx(modulate.a, target_a):
+		modulate.a = move_toward(modulate.a, target_a, delta * 2.5)
 	if occupied:
 		return
 	_t += delta

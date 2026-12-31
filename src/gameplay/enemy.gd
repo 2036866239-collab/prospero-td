@@ -515,7 +515,8 @@ func _leak() -> void:
 	if _dead:
 		return
 	_dead = true
-	EventBus.enemy_leaked.emit(self, data.lives_cost)
+	var cost := maxi(1, int(round(float(data.lives_cost) * GameSettings.leak_damage_mult())))
+	EventBus.enemy_leaked.emit(self, cost)
 	queue_free()
 
 ## 静默移除（原体之怒清场用：不给金币、不计入击杀）

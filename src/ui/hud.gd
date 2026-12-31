@@ -37,6 +37,170 @@ class EdgeGlow extends Control:
 		draw_polygon(PackedVector2Array([Vector2(w - bw, 0), Vector2(w, 0), Vector2(w, h), Vector2(w - bw, h)]),
 				PackedColorArray([c0, c, c, c0]))
 
+## 底部波次时间轴：每波一个圆点（已清=金实心 / 进行中=青脉冲环 / 未到=暗描边；最后一波加红色菱形 Boss 标记）
+class WaveTimeline extends Control:
+	var total := 0
+	var cleared := 0
+	var current := -1
+	var _t := 0.0
+
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		set_process(true)
+
+	func _process(delta: float) -> void:
+		_t += delta
+		queue_redraw()
+
+	func _draw() -> void:
+		if total <= 0:
+			return
+		var margin := 16.0
+		var cy := size.y * 0.5
+		var step := 0.0 if total <= 1 else (size.x - margin * 2.0) / float(total - 1)
+		var pts: Array[Vector2] = []
+		for i in total:
+			pts.append(Vector2(size.x * 0.5 if total <= 1 else margin + step * float(i), cy))
+		for i in total - 1:
+			var lit := (i + 1) < cleared
+			draw_line(pts[i], pts[i + 1], Color(0.98, 0.82, 0.42, 0.8) if lit else Color(0.36, 0.27, 0.18, 0.9), 3.0, true)
+		var font := get_theme_font("font", "Label")
+		var pulse := 0.5 + 0.5 * sin(_t * 5.0)
+		for i in total:
+			var p: Vector2 = pts[i]
+			var digit_color := UiStyle.DIM
+			if i < cleared:
+				draw_circle(p, 13.0, UiStyle.GOLD)
+				draw_arc(p, 13.0, 0.0, TAU, 32, Color(0.35, 0.25, 0.12, 0.9), 2.0, true)
+				digit_color = Color(0.14, 0.08, 0.04)
+			elif i == current:
+				draw_circle(p, 13.0, Color(0.1, 0.16, 0.2))
+				draw_arc(p, 14.0 + 2.0 * pulse, 0.0, TAU, 32, Color(0.42, 0.92, 1.0, 0.75 + 0.25 * pulse), 3.0, true)
+				digit_color = Color(0.72, 0.96, 1.0)
+			else:
+				draw_circle(p, 13.0, Color(0.14, 0.09, 0.055, 0.92))
+				draw_arc(p, 13.0, 0.0, TAU, 32, Color(0.5, 0.38, 0.24, 0.9), 2.0, true)
+			if i == total - 1:
+				var b: Vector2 = p + Vector2(0.0, -22.0)
+				draw_colored_polygon(PackedVector2Array([b + Vector2(0, -5), b + Vector2(5, 0), b + Vector2(0, 5), b + Vector2(-5, 0)]), Color(1.0, 0.46, 0.38, 0.95))
+			draw_string(font, p + Vector2(-10.0, 4.0), str(i + 1), HORIZONTAL_ALIGNMENT_CENTER, 20.0, 12, digit_color)
+
+## 结局 6 页漫画：胜利后按序章版式先播放，翻完或跳过后再显示结算面板
+class EndComic extends Control:
+	signal finished
+	const PAGES: Array[Dictionary] = [
+		{"file": "res://assets/original/comic/ending_01_wolf_king_massacre.png", "caption": "马格努斯不忍兄弟相残。"},
+		{"file": "res://assets/original/comic/ending_02_whispers_of_chaos.png", "caption": "邪神在诱惑马格努斯出手反抗。"},
+		{"file": "res://assets/original/comic/ending_03_fallen_sons.png", "caption": "马格努斯的子嗣死伤惨重。"},
+		{"file": "res://assets/original/comic/ending_04_tears_of_blood.png", "caption": "马格努斯忍无可忍。"},
+		{"file": "res://assets/original/comic/ending_05_psychic_wrath.png", "caption": "马格努斯释放出灵能冲击，狼群被狠狠掀翻。"},
+		{"file": "res://assets/original/comic/ending_06_charge.png", "caption": "他冲向狼王——兄弟之间，再无回头路。"},
+	]
+	var _index := 0
+	var _tex: TextureRect
+	var _caption: Label
+	var _indicator: Label
+	var _next: Button
+
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_STOP
+		var bg := ColorRect.new()
+		bg.color = Color(0.045, 0.03, 0.02)
+		bg.mouse_filter = Control.MOUSE_FILTER_STOP
+		add_child(bg)
+		bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+		var margin := MarginContainer.new()
+		add_child(margin)
+		margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		margin.add_theme_constant_override("margin_left", 93)
+		margin.add_theme_constant_override("margin_right", 93)
+		margin.add_theme_constant_override("margin_top", 26)
+		margin.add_theme_constant_override("margin_bottom", 20)
+
+		var vb := VBoxContainer.new()
+		vb.alignment = BoxContainer.ALIGNMENT_CENTER
+		vb.add_theme_constant_override("separation", 10)
+		margin.add_child(vb)
+
+		_tex = TextureRect.new()
+		_tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		_tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		_tex.custom_minimum_size = Vector2(0, 457)
+		_tex.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		_tex.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		_tex.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		vb.add_child(_tex)
+
+		var cap_panel := UiStyle.make_panel(10)
+		vb.add_child(cap_panel)
+		_caption = UiStyle.make_label("", 24, UiStyle.PARCHMENT)
+		_caption.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		cap_panel.add_child(_caption)
+
+		var hb := HBoxContainer.new()
+		hb.add_theme_constant_override("separation", 11)
+		vb.add_child(hb)
+
+		_indicator = UiStyle.make_label("", 12, UiStyle.DIM)
+		_indicator.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_indicator.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		hb.add_child(_indicator)
+
+		var skip := Button.new()
+		skip.text = "跳过结局"
+		UiStyle.style_button(skip, 12)
+		skip.pressed.connect(_finish)
+		hb.add_child(skip)
+
+		_next = Button.new()
+		_next.text = "下一页"
+		UiStyle.style_button(_next, 12, "primary")
+		_next.pressed.connect(_next_page)
+		hb.add_child(_next)
+
+		visible = false
+
+	func open() -> void:
+		_index = 0
+		visible = true
+		_show_page()
+		modulate.a = 0.0
+		var tw := create_tween()
+		tw.tween_property(self, "modulate:a", 1.0, 0.35)
+
+	func _next_page() -> void:
+		if not visible:
+			return
+		_index += 1
+		if _index >= PAGES.size():
+			_finish()
+			return
+		_show_page()
+
+	func _show_page() -> void:
+		var entry: Dictionary = PAGES[_index]
+		var path := String(entry.get("file", ""))
+		_tex.texture = load(path) if ResourceLoader.exists(path) else null
+		_caption.text = String(entry.get("caption", ""))
+		_indicator.text = "结局  %d / %d" % [_index + 1, PAGES.size()]
+		_next.text = "进入结算" if _index == PAGES.size() - 1 else "下一页"
+
+	func _unhandled_input(event: InputEvent) -> void:
+		if not visible:
+			return
+		if event is InputEventKey and event.pressed and not event.echo:
+			var key := (event as InputEventKey).keycode
+			if key == KEY_SPACE or key == KEY_ENTER:
+				_next_page()
+
+	func _finish() -> void:
+		if not visible:
+			return
+		visible = false
+		finished.emit()
+
 const VIEW_SIZE := Vector2(1280, 720)
 const ICON_GOLD := "res://assets/original/ui/icon_gold.png"
 const ICON_GATE := "res://assets/original/ui/icon_lives.png"
@@ -60,9 +224,12 @@ var _gold_label: Label
 var _gate_label: Label
 var _wave_label: Label
 var _prep_label: Label
+var _preview_label: Label
+var _teach_label: Label
 var _rush_button: Button
 var _awake_bar: ProgressBar
 var _awake_value_label: Label
+var _awaken_button: Button
 var _speed_button: Button
 var _pause_button: Button
 var _subtitle: Label
@@ -77,13 +244,24 @@ var _tower_name_label: Label
 var _tower_stats_label: Label
 var _tower_desc_label: Label
 var _tower_next_label: Label
+var _target_button: Button
+var _reinforce_button: Button
 var _upgrade_button: Button
 var _sell_button: Button
+
+var _timeline_panel: PanelContainer
+var _timeline: WaveTimeline
+var _timeline_status: Label
 
 var _hint_panel: PanelContainer
 var _toast_panel: PanelContainer
 var _toast_label: Label
 var _toast_tween: Tween
+var _toast_queue: Array[Dictionary] = []   # 排队中的 toast：{text, duration}
+var _seen_enemy_ids: Dictionary = {}       # 已弹过特性 toast 的敌人 id
+var _next_preview_text := ""
+var _next_teach_text := ""
+var _skip_hint: Label
 var _flash_rect: ColorRect
 var _flash_tween: Tween
 var _gold_pulse_tween: Tween
@@ -94,7 +272,7 @@ var _boss_label: Label
 var _boss_tween: Tween
 
 var _overlay: Control
-var _overlay_bg: TextureRect
+var _end_comic: EndComic
 var _overlay_panel: PanelContainer
 var _overlay_title: Label
 var _overlay_sub: Label
@@ -106,8 +284,21 @@ var _current_gold := 0
 var _gate_value := 0
 var _gate_max := 100
 var _kills := 0
+var _waves_cleared_count := 0
+var _total_waves := 0
 var _paused_local := false
 var _prep_last_tenths := -1
+var _tower_panel_refresh_acc := 0.0
+
+func _process(delta: float) -> void:
+	if _tower_panel == null or not _tower_panel.visible:
+		return
+	if not (_selected_tower is BarracksTower) or not is_instance_valid(_selected_tower):
+		return
+	_tower_panel_refresh_acc += delta
+	if _tower_panel_refresh_acc >= 0.25:
+		_tower_panel_refresh_acc = 0.0
+		_refresh_tower_panel()
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -123,13 +314,16 @@ func _ready() -> void:
 	_build_top_right()
 	_build_banner()
 	_build_subtitle()
+	_build_skip_hint()
 	_build_hint()
 	_build_toast()
 	_build_build_bar()
+	_build_timeline()
 	_build_tower_panel()
 	_build_flash()
 	_build_boss_bar()
 	_build_overlay()
+	_build_end_comic()
 	_make_containers_click_through(_root)
 	_connect_events()
 
@@ -165,7 +359,7 @@ func _build_top_left() -> void:
 func _build_top_center() -> void:
 	var panel := UiStyle.make_panel(7)
 	_panel_tc = panel
-	panel.custom_minimum_size = Vector2(336, 0)
+	panel.custom_minimum_size = Vector2(420, 0)
 	_root.add_child(panel)
 	var vb := VBoxContainer.new()
 	vb.add_theme_constant_override("separation", 3)
@@ -179,6 +373,20 @@ func _build_top_center() -> void:
 	_prep_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_prep_label.visible = false
 	vb.add_child(_prep_label)
+
+	_preview_label = UiStyle.make_label("", 12, UiStyle.PARCHMENT)
+	_preview_label.visible = false
+	_preview_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_preview_label.custom_minimum_size.x = 400
+	_preview_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vb.add_child(_preview_label)
+
+	_teach_label = UiStyle.make_label("", 12, UiStyle.GOLD)
+	_teach_label.visible = false
+	_teach_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_teach_label.custom_minimum_size.x = 400
+	_teach_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vb.add_child(_teach_label)
 
 	_rush_button = Button.new()
 	_rush_button.text = "立即开战"
@@ -207,6 +415,13 @@ func _build_top_center() -> void:
 	_awake_value_label.custom_minimum_size = Vector2(57, 0)
 	awk_hb.add_child(_awake_value_label)
 	vb.add_child(awk_hb)
+
+	_awaken_button = Button.new()
+	_awaken_button.text = "原体之怒 就绪 · 点击发动"
+	UiStyle.style_button(_awaken_button, 12, "primary")
+	_awaken_button.visible = false
+	_awaken_button.pressed.connect(_on_awaken_pressed)
+	vb.add_child(_awaken_button)
 
 	panel.reset_size()
 	panel.position = Vector2((VIEW_SIZE.x - panel.size.x) * 0.5, 11)
@@ -249,6 +464,12 @@ func _build_subtitle() -> void:
 	_subtitle.size = Vector2(VIEW_SIZE.x, 50)
 	_subtitle.visible = false
 	_root.add_child(_subtitle)
+
+func _build_skip_hint() -> void:
+	_skip_hint = UiStyle.make_title_label("点击 / 空格 跳过", 12, UiStyle.DIM, 2)
+	_skip_hint.position = Vector2(VIEW_SIZE.x - 150, VIEW_SIZE.y - 44)
+	_skip_hint.visible = false
+	_root.add_child(_skip_hint)
 
 func _build_hint() -> void:
 	var panel := UiStyle.make_panel(6)
@@ -294,7 +515,6 @@ func _build_boss_bar() -> void:
 
 func _build_build_bar() -> void:
 	_build_bar = UiStyle.make_panel(7)
-	_build_bar.visible = false
 	_root.add_child(_build_bar)
 	var hb := HBoxContainer.new()
 	hb.add_theme_constant_override("separation", 7)
@@ -308,6 +528,28 @@ func _build_build_bar() -> void:
 	_build_bar.reset_size()
 	# 靠右下角摆，避开地图中下部的塔位
 	_build_bar.position = Vector2(VIEW_SIZE.x - _build_bar.size.x - 11, VIEW_SIZE.y - _build_bar.size.y - 11)
+
+func _build_timeline() -> void:
+	_timeline_panel = UiStyle.make_panel(7)
+	_root.add_child(_timeline_panel)
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 2)
+	_timeline_panel.add_child(vb)
+	var hb := HBoxContainer.new()
+	vb.add_child(hb)
+	hb.add_child(UiStyle.make_label("波次时间轴", 12, UiStyle.GOLD))
+	var spacer := Control.new()
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hb.add_child(spacer)
+	_timeline_status = UiStyle.make_label("准备阶段", 12, UiStyle.PARCHMENT)
+	hb.add_child(_timeline_status)
+	_timeline = WaveTimeline.new()
+	_timeline.custom_minimum_size = Vector2(636, 44)
+	vb.add_child(_timeline)
+	_timeline_panel.reset_size()
+	# 与右侧建造栏顶边对齐，占满底部 HUD 带左半边
+	_timeline_panel.position = Vector2(11, VIEW_SIZE.y - _build_bar.size.y - 11)
 
 func _make_tower_card(td: TowerData) -> Button:
 	var b := Button.new()
@@ -349,8 +591,16 @@ func _make_tower_card(td: TowerData) -> Button:
 		b.tooltip_text = "士兵前往附近已开放的路线拦截，没有以塔位为中心的固定射程。"
 	b.mouse_entered.connect(_set_build_preview.bind(radius))
 	b.mouse_exited.connect(_set_build_preview.bind(0.0))
-	b.pressed.connect(func(): EventBus.build_requested.emit(td))
+	b.pressed.connect(_on_build_card_pressed.bind(td))
 	return b
+
+func _on_build_card_pressed(td: TowerData) -> void:
+	if _ui_locked():
+		return
+	if _selected_slot == null or not is_instance_valid(_selected_slot) or _selected_slot.occupied:
+		_show_toast("先点击地面上的空塔位，再点这里建造")
+		return
+	EventBus.build_requested.emit(td)
 
 func _set_build_preview(radius: float) -> void:
 	if is_instance_valid(_selected_slot):
@@ -382,6 +632,19 @@ func _build_tower_panel() -> void:
 	_tower_next_label.custom_minimum_size = Vector2(243, 0)
 	vb.add_child(_tower_next_label)
 
+	_target_button = Button.new()
+	_target_button.text = "索敌：最前"
+	UiStyle.style_button(_target_button, 12)
+	_target_button.pressed.connect(_on_target_mode_pressed)
+	vb.add_child(_target_button)
+
+	_reinforce_button = Button.new()
+	_reinforce_button.text = "立即补员"
+	UiStyle.style_button(_reinforce_button, 12)
+	_reinforce_button.visible = false
+	_reinforce_button.pressed.connect(_on_reinforce_pressed)
+	vb.add_child(_reinforce_button)
+
 	_upgrade_button = Button.new()
 	_upgrade_button.text = "升级"
 	UiStyle.style_button(_upgrade_button, 12, "primary")
@@ -411,18 +674,6 @@ func _build_overlay() -> void:
 	dim.mouse_filter = Control.MOUSE_FILTER_STOP
 	_overlay.add_child(dim)
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-
-	# 胜利结局插画（即梦生成；仅胜利时显示）
-	_overlay_bg = TextureRect.new()
-	var vic_path := "res://assets/original/backgrounds/bg_victory_prospero_pixel.png"
-	if ResourceLoader.exists(vic_path):
-		_overlay_bg.texture = load(vic_path)
-	_overlay_bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_overlay_bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	_overlay_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_overlay_bg.modulate = Color(1, 1, 1, 0.0)
-	_overlay.add_child(_overlay_bg)
-	_overlay_bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 	var center := CenterContainer.new()
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -465,6 +716,12 @@ func _build_overlay() -> void:
 	menu.pressed.connect(_on_menu_pressed)
 	hb.add_child(menu)
 
+func _build_end_comic() -> void:
+	_end_comic = EndComic.new()
+	_root.add_child(_end_comic)
+	_end_comic.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_end_comic.finished.connect(_on_end_comic_finished)
+
 func _make_icon(path: String, size_px: float) -> TextureRect:
 	var tr := TextureRect.new()
 	if ResourceLoader.exists(path):
@@ -482,9 +739,14 @@ func _connect_events() -> void:
 	EventBus.gate_changed.connect(_on_gate_changed)
 	EventBus.wave_started.connect(_on_wave_started)
 	EventBus.wave_prep_tick.connect(_on_wave_prep_tick)
+	EventBus.wave_preview_ready.connect(_on_wave_preview)
+	EventBus.wave_plan_ready.connect(_on_wave_plan_ready)
+	EventBus.enemy_spawned.connect(_on_enemy_spawned)
 	EventBus.lane_unlocked.connect(_on_lane_unlocked)
 	EventBus.awakening_changed.connect(_on_awakening_changed)
+	EventBus.awakening_ready.connect(_on_awakening_ready)
 	EventBus.awakening_started.connect(_on_awakening_started)
+	EventBus.wave_cleared.connect(_on_wave_cleared_hud)
 	EventBus.cutscene_line.connect(_on_cutscene_line)
 	EventBus.selection_changed.connect(_on_selection_changed)
 	EventBus.tower_upgraded.connect(_on_tower_changed)
@@ -509,7 +771,7 @@ func _make_containers_click_through(n: Node) -> void:
 
 ## 隐藏所有对局内 HUD（高潮演出 / 结算时用，只留字幕与结算浮层）
 func _set_gameplay_hud_visible(show_hud: bool) -> void:
-	for p in [_panel_tl, _panel_tc, _panel_tr, _hint_panel]:
+	for p in [_panel_tl, _panel_tc, _panel_tr, _hint_panel, _timeline_panel]:
 		if p != null:
 			p.visible = show_hud
 	if not show_hud:
@@ -517,8 +779,12 @@ func _set_gameplay_hud_visible(show_hud: bool) -> void:
 		_build_bar.visible = false
 		_tower_panel.visible = false
 		_toast_panel.visible = false
+		_toast_queue.clear()
 		_rush_button.visible = false
 		_prep_label.visible = false
+		_preview_label.visible = false
+		_teach_label.visible = false
+		_awaken_button.visible = false
 
 func _ui_locked() -> bool:
 	return _paused_local or _overlay.visible or get_tree().paused
@@ -592,13 +858,37 @@ func _on_coin_fly_finished() -> void:
 	_gold_pulse_tween.tween_property(_gold_icon, "scale", Vector2.ONE, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	_gold_pulse_tween.tween_property(_gold_label, "scale", Vector2.ONE, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
+func _on_wave_plan_ready(total: int) -> void:
+	_timeline.total = maxi(_timeline.total, total)
+	_refresh_timeline_status()
+
+func _refresh_timeline_status() -> void:
+	if _timeline.total <= 0:
+		_timeline_status.text = "准备阶段"
+	elif _timeline.current >= 0:
+		_timeline_status.text = "第 %d / %d 波进行中" % [_timeline.current + 1, _timeline.total]
+	else:
+		_timeline_status.text = "准备阶段 · 已清 %d / %d 波" % [_timeline.cleared, _timeline.total]
+
 func _on_wave_started(index: int, total: int, title: String) -> void:
+	_total_waves = total
+	_timeline.total = maxi(_timeline.total, total)
+	_timeline.current = index
+	_refresh_timeline_status()
 	_wave_label.text = "第 %d / %d 波" % [index + 1, total]
 	_prep_label.visible = false
+	_preview_label.visible = false
+	_teach_label.visible = false
 	_rush_button.visible = false
 	_prep_last_tenths = -1
 	var text := ("第 %d 波 · %s" % [index + 1, title]) if title != "" else ("第 %d 波" % (index + 1))
 	_show_banner(text)
+
+func _on_wave_cleared_hud(index: int) -> void:
+	_waves_cleared_count = maxi(_waves_cleared_count, index + 1)
+	_timeline.cleared = _waves_cleared_count
+	_timeline.current = -1
+	_refresh_timeline_status()
 
 func _on_lane_unlocked(lane_name: String) -> void:
 	var text := "北侧空降！新入口开启" if lane_name == "north" else "新入口开启！"
@@ -614,20 +904,59 @@ func _on_wave_prep_tick(seconds_left: float, rush_bonus: int) -> void:
 	_prep_label.visible = true
 	_rush_button.visible = true
 	_prep_label.text = "下一波 %0.1f 秒后到达" % seconds_left
-	_rush_button.text = "立即开战 (+%d 金)" % rush_bonus
+	_rush_button.text = ("立即开战 (+%d 金)" % rush_bonus) if rush_bonus > 0 else "立即开战"
 	_rush_button.disabled = _ui_locked()
+	_refresh_preview_labels()
+
+func _on_wave_preview(_index: int, preview: String, teach: String) -> void:
+	_next_preview_text = preview
+	_next_teach_text = teach
+	if _prep_label.visible:
+		_refresh_preview_labels()
+
+func _refresh_preview_labels() -> void:
+	_preview_label.text = "下一波：%s" % _next_preview_text
+	_preview_label.visible = _next_preview_text != ""
+	_teach_label.text = "提示：%s" % _next_teach_text
+	_teach_label.visible = _next_teach_text != ""
+
+## 敌人首次出现时弹特性 toast（Boss 已有登场条，跳过）
+func _on_enemy_spawned(enemy) -> void:
+	if enemy == null or not is_instance_valid(enemy) or enemy.data == null:
+		return
+	var data: EnemyData = enemy.data
+	if data.is_boss:
+		return
+	if _seen_enemy_ids.has(data.id):
+		return
+	_seen_enemy_ids[data.id] = true
+	if data.trait_text == "":
+		return
+	_show_toast("%s：%s" % [data.display_name, data.trait_text], 4.5, true)
 
 func _on_awakening_changed(value: float, max_value: float) -> void:
 	_awake_bar.max_value = max_value
 	_awake_bar.value = value
 	_awake_value_label.text = "%d / %d" % [int(round(value)), int(round(max_value))]
 
+func _on_awakening_ready() -> void:
+	_awaken_button.visible = true
+	_awaken_button.disabled = _ui_locked()
+	_show_toast("觉醒已满：可点击「发动原体之怒」提前收尾，但没打完 8 波只能拿 2 星", 4.5, true)
+
+func _on_awaken_pressed() -> void:
+	EventBus.awakening_trigger_requested.emit()
+
 func _on_awakening_started() -> void:
 	_speed_button.disabled = true
 	_pause_button.disabled = true
 	_rush_button.visible = false
+	_awaken_button.visible = false
 	_prep_label.visible = false
+	_preview_label.visible = false
+	_teach_label.visible = false
 	_set_gameplay_hud_visible(false)
+	_skip_hint.visible = true
 	_show_banner("原体之怒！", UiStyle.GOLD)
 	_refresh_affordability()
 
@@ -645,16 +974,13 @@ func _on_selection_changed(kind: String, target) -> void:
 		"slot":
 			_selected_tower = null
 			_tower_panel.visible = false
-			_build_bar.visible = true
 			_refresh_affordability()
 		"tower":
 			_selected_tower = target
-			_build_bar.visible = false
 			_refresh_tower_panel()
 			_tower_panel.visible = true
 		_:
 			_selected_tower = null
-			_build_bar.visible = false
 			_tower_panel.visible = false
 
 func _on_tower_changed(tower) -> void:
@@ -681,6 +1007,8 @@ func _refresh_affordability() -> void:
 			cost_label.text = "还差 %d 金" % (cost - _current_gold)
 			cost_label.add_theme_color_override("font_color", UiStyle.DANGER)
 			icon.modulate = Color(0.45, 0.42, 0.40)
+	if _awaken_button.visible:
+		_awaken_button.disabled = locked
 	if _selected_tower != null and is_instance_valid(_selected_tower):
 		_refresh_tower_panel()
 
@@ -703,14 +1031,30 @@ func _refresh_tower_panel() -> void:
 		lines.append("减速 %d%% · %.1f 秒" % [int(round((1.0 - st.slow_factor) * 100.0)), st.slow_duration])
 	if st.burn_dps > 0.0 and st.burn_duration > 0.0:
 		lines.append("灼烧 %s/秒 · %.1f 秒" % [_fmt_num(st.burn_dps), st.burn_duration])
-	if st.soldier_hp > 0.0:
-		lines.append("驻守 3 名千子战士 · 士兵生命 %d" % int(st.soldier_hp))
+	if st.soldier_hp > 0.0 and t is BarracksTower:
+		lines.append("驻守千子战士 %d/3 · 士兵生命 %d" % [(t as BarracksTower).alive_soldier_count(), int(st.soldier_hp)])
+		if (t as BarracksTower).next_reinforce_seconds() > 0.0:
+			lines.append("下一名补员：%.1f 秒" % (t as BarracksTower).next_reinforce_seconds())
 	if t.is_frozen():
 		lines.append("【冰封】连点塔身 5 次解冻（%d / 5）" % t.thaw_clicks())
 	_tower_stats_label.text = "\n".join(lines)
 	_tower_desc_label.text = t.data.description
 
 	var locked := _ui_locked()
+	_target_button.visible = not (t is BarracksTower)
+	_target_button.text = "索敌：%s（点击切换）" % Tower.TARGET_MODE_NAMES[clampi(t.target_mode, 0, Tower.TARGET_MODE_NAMES.size() - 1)]
+	_target_button.disabled = locked
+	if t is BarracksTower and (t as BarracksTower).has_pending_reinforce():
+		var rcost := BarracksTower.REINFORCE_GOLD_COST
+		_reinforce_button.visible = true
+		if _current_gold >= rcost:
+			_reinforce_button.text = "立即补员 1 名（%d 金）" % rcost
+			_reinforce_button.disabled = locked
+		else:
+			_reinforce_button.text = "立即补员 1 名 · 还差 %d 金" % (rcost - _current_gold)
+			_reinforce_button.disabled = true
+	else:
+		_reinforce_button.visible = false
 	if t.can_upgrade():
 		var cost := t.upgrade_cost()
 		# 下一级提升预览（只列出变化的属性）
@@ -768,12 +1112,16 @@ func _play_banner_queue() -> void:
 		_banner.visible = false
 	_banner_playing = false
 
-func _show_toast(text: String, duration := 2.4) -> void:
+func _show_toast(text: String, duration := 2.4, queue_if_busy := false) -> void:
 	if _overlay.visible:
+		return
+	if queue_if_busy and _toast_panel.visible:
+		_toast_queue.append({"text": text, "duration": duration})
 		return
 	_toast_label.text = text
 	_toast_panel.reset_size()
-	_toast_panel.position = Vector2((VIEW_SIZE.x - _toast_panel.size.x) * 0.5, VIEW_SIZE.y - 121)
+	var band_top := VIEW_SIZE.y - _build_bar.size.y - 11
+	_toast_panel.position = Vector2((VIEW_SIZE.x - _toast_panel.size.x) * 0.5, band_top - _toast_panel.size.y - 8)
 	_toast_panel.visible = true
 	_toast_panel.modulate.a = 1.0
 	if _toast_tween != null and _toast_tween.is_valid():
@@ -781,7 +1129,13 @@ func _show_toast(text: String, duration := 2.4) -> void:
 	_toast_tween = create_tween()
 	_toast_tween.tween_interval(duration)
 	_toast_tween.tween_property(_toast_panel, "modulate:a", 0.0, 0.35)
-	_toast_tween.tween_callback(func(): _toast_panel.visible = false)
+	_toast_tween.tween_callback(_on_toast_finished)
+
+func _on_toast_finished() -> void:
+	_toast_panel.visible = false
+	if not _toast_queue.is_empty():
+		var item: Dictionary = _toast_queue.pop_front()
+		_show_toast(String(item["text"]), float(item["duration"]))
 
 func _flash_damage_red() -> void:
 	if _flash_tween != null and _flash_tween.is_valid():
@@ -800,11 +1154,15 @@ func _on_defeat() -> void:
 
 func _stars_text() -> String:
 	var ratio := float(_gate_value) / float(maxi(_gate_max, 1))
-	var n := 3 if ratio >= 0.8 else (2 if ratio >= 0.5 else 1)
-	return "★".repeat(n) + "☆".repeat(3 - n)
+	if _gate_value >= _gate_max and _total_waves > 0 and _waves_cleared_count >= _total_waves:
+		return "★★★"
+	if ratio >= 0.7:
+		return "★★☆"
+	return "★☆☆"
 
 func _show_end(victory: bool) -> void:
 	_subtitle.visible = false
+	_skip_hint.visible = false
 	_set_gameplay_hud_visible(false)
 	_banner.visible = false
 	_speed_button.disabled = true
@@ -815,10 +1173,19 @@ func _show_end(victory: bool) -> void:
 	else:
 		_overlay_title.text = "城门失守……"
 		_overlay_sub.text = "守军全灭，千子的城市陷落。"
-	_overlay_stats.text = "击杀 %d · 城门耐久 %d / %d · %s" % [_kills, _gate_value, _gate_max, _stars_text()]
-	if _overlay_bg != null:
-		_overlay_bg.visible = victory
-		_overlay_bg.modulate.a = 0.72 if victory else 0.0
+	var early_text := ""
+	if victory and _total_waves > 0 and _waves_cleared_count < _total_waves:
+		early_text = "（提前发动，仅清 %d / %d 波）" % [_waves_cleared_count, _total_waves]
+	_overlay_stats.text = "击杀 %d · 城门耐久 %d / %d · %s · 难度：%s%s" % [_kills, _gate_value, _gate_max, _stars_text(), GameSettings.difficulty_name(), early_text]
+	if victory:
+		_end_comic.open()
+	else:
+		_reveal_end_panel()
+
+func _on_end_comic_finished() -> void:
+	_reveal_end_panel()
+
+func _reveal_end_panel() -> void:
 	_overlay.visible = true
 	_overlay.modulate.a = 0.0
 	_overlay_panel.scale = Vector2(0.86, 0.86)
@@ -830,6 +1197,15 @@ func _show_end(victory: bool) -> void:
 	tw.tween_property(_overlay_panel, "scale", Vector2.ONE, 0.4).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 # ---------------------------------------------------------------- 按钮
+
+func _on_reinforce_pressed() -> void:
+	EventBus.reinforce_requested.emit()
+
+func _on_target_mode_pressed() -> void:
+	if _selected_tower == null or not is_instance_valid(_selected_tower):
+		return
+	_selected_tower.cycle_target_mode()
+	_refresh_tower_panel()
 
 func _on_speed_pressed() -> void:
 	if _overlay.visible:

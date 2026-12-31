@@ -6,6 +6,8 @@ extends Node
 
 enum State { IDLE, PREP, ACTIVE, BETWEEN, DONE }
 
+const RUSH_GOLD_PER_SECOND := 2.0   ## 立即开战奖励：每剩余 1 秒倒计时折合 2 金，上限为 rush_bonus
+
 var waves: Array[WaveData] = []
 var enemy_parent: Node2D
 var paths: Array[Path2D] = []
@@ -16,6 +18,8 @@ var rush_bonus := 15
 var state: State = State.IDLE
 
 var _wave_index := -1
+var _preview_emitted_for := -1             # 已广播预告的下一波下标（防重发）
+var _plan_emitted := false                 # 波次总数只广播一次
 var _spawn_queue: Array[Dictionary] = []   # {t: float, group: WaveGroup}，按 t 升序
 var _spawn_elapsed := 0.0
 var _countdown := 0.0
@@ -37,6 +41,8 @@ func setup(p_waves: Array[WaveData], p_enemy_parent: Node2D, p_paths: Array[Path
 	between_delay = p_between_delay
 	rush_bonus = p_rush_bonus
 	_wave_index = -1
+	_preview_emitted_for = -1
+	_plan_emitted = false
 	_spawn_queue.clear()
 	_tracked.clear()
 	_countdown = first_delay
@@ -53,11 +59,16 @@ func wave_index() -> int:
 func total_waves() -> int:
 	return waves.size()
 
+## 当前倒计时对应的立即开战奖励：随剩余时间衰减，rush_bonus 为上限
+func _current_rush_bonus() -> int:
+	return mini(rush_bonus, maxi(0, int(ceil(maxf(_countdown, 0.0) * RUSH_GOLD_PER_SECOND))))
+
 ## 玩家请求立即开战。成功则返回奖励金币，否则返回 0。
 func request_start_now() -> int:
 	if state == State.PREP or state == State.BETWEEN:
+		var bonus := _current_rush_bonus()
 		start_next_wave()
-		return rush_bonus
+		return bonus
 	return 0
 
 func start_next_wave() -> void:
@@ -78,6 +89,7 @@ func start_next_wave() -> void:
 	_spawn_elapsed = 0.0
 	state = State.ACTIVE
 	EventBus.wave_started.emit(_wave_index, waves.size(), w.display_name)
+	EventBus.wave_phase_changed.emit(true)
 	if w.unlock_lane != "":
 		EventBus.lane_unlocked.emit(w.unlock_lane)
 
@@ -85,7 +97,14 @@ func _process(delta: float) -> void:
 	match state:
 		State.PREP, State.BETWEEN:
 			_countdown -= delta
-			EventBus.wave_prep_tick.emit(maxf(_countdown, 0.0), rush_bonus)
+			var next_i := _wave_index + 1
+			if next_i != _preview_emitted_for and next_i >= 0 and next_i < waves.size():
+				_preview_emitted_for = next_i
+				EventBus.wave_preview_ready.emit(next_i, waves[next_i].preview_text(), waves[next_i].teach)
+			if not _plan_emitted and not waves.is_empty():
+				_plan_emitted = true
+				EventBus.wave_plan_ready.emit(waves.size())
+			EventBus.wave_prep_tick.emit(maxf(_countdown, 0.0), _current_rush_bonus())
 			if _countdown <= 0.0:
 				start_next_wave()
 		State.ACTIVE:
@@ -100,7 +119,7 @@ func _spawn_enemy(g: WaveGroup) -> void:
 	if enemy_parent == null or paths.is_empty() or g.enemy == null:
 		return
 	var path_index := clampi(g.path_index, 0, paths.size() - 1)
-	Enemy.spawn(g.enemy, paths[path_index], g.hp_multiplier, enemy_parent)
+	Enemy.spawn(g.enemy, paths[path_index], g.hp_multiplier * GameSettings.enemy_hp_mult(), enemy_parent)
 
 func _count_alive() -> int:
 	var n := 0
@@ -112,6 +131,7 @@ func _count_alive() -> int:
 func _complete_wave() -> void:
 	_tracked.clear()
 	EventBus.wave_cleared.emit(_wave_index)
+	EventBus.wave_phase_changed.emit(false)
 	if _wave_index >= waves.size() - 1:
 		state = State.DONE
 		# 最后一波的胜利不由这里发出：第 8 波清空会让觉醒条拉满，由 GameSession 在原体觉醒演出结束后发 victory，

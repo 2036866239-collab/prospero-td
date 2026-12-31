@@ -1,13 +1,13 @@
 class_name RussEnemy
 extends Enemy
 ## 黎曼·鲁斯（Boss）的两个主动技能：
-##  - 冰霜吐息：每 12 秒随机冰封 1 座已建塔 3 秒（不能开火）；玩家连点该塔 5 次可提前解冻。
-##  - 狼王狂怒：hp <= 50% 时在当前位置召唤 thunderwolf ×2，自身移速 +20%。
+##  - 冰霜吐息：每 10 秒随机冰封 1 座已建塔 3 秒（不能开火）；玩家连点该塔 5 次可提前解冻。
+##  - 狼王狂怒：hp <= 60% 时在当前位置召唤 thunderwolf ×2，自身移速 +20%。
 ## 冰霜光环（220px 内塔攻速 -25%）是数据驱动的被动，由塔侧读取 EnemyData.aura_* 字段实现。
 
-const FROST_BITE_INTERVAL := 12.0
+const FROST_BITE_INTERVAL := 10.0
 const FROST_BITE_FREEZE := 3.0
-const PHASE2_HP_RATIO := 0.5
+const PHASE2_HP_RATIO := 0.6
 const PHASE2_SPEED_MULT := 1.2
 const PHASE2_SUMMON_COUNT := 2
 

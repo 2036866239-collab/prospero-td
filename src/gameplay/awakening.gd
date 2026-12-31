@@ -1,7 +1,7 @@
 class_name Awakening
 extends Node
-## 觉醒条（0 → max）：时间自然增长 + 清波 / 漏怪 / 塔被毁；最后一波清空强制拉满。
-## 满值后由 GameSession 接管"原体觉醒"结局演出。
+## 觉醒条（0 → max）：时间自然增长 + 清波 / 漏怪 / 塔被毁；攒满后可提前发动。
+## 最后一波清空强制拉满并自动触发"原体觉醒"结局演出（由 GameSession 接管）。
 ## 本节点必须随树暂停（暂停/结算时不再计时）。
 
 var value := 0.0
@@ -15,6 +15,7 @@ var tower_destroyed_gain := 5.0
 
 var _tick := 0.0
 var _full := false
+var _ready_sent := false
 
 func _ready() -> void:
 	EventBus.wave_cleared.connect(_on_wave_cleared)
@@ -32,6 +33,7 @@ func setup(level: LevelData) -> void:
 	value = 0.0
 	_tick = 0.0
 	_full = false
+	_ready_sent = false
 	EventBus.awakening_changed.emit(value, max_value)
 
 func _process(delta: float) -> void:
@@ -45,13 +47,15 @@ func _process(delta: float) -> void:
 func is_full() -> bool:
 	return _full
 
-## 平时最多攒到 max-1（99/100）：v3 波次更长，防止自然增长提前把第 8 波 Boss 跳掉；
-## 真正的满值由最后一波清空保底触发（_trigger_full）
+## 平时可攒满；首次满值时通知 HUD 可提前发动（不自动触发结局，结局由玩家点击或 _trigger_full 启动）
 func add(amount: float) -> void:
 	if _full or amount <= 0.0:
 		return
-	value = minf(value + amount, max_value - 1.0)
+	value = minf(value + amount, max_value)
 	EventBus.awakening_changed.emit(value, max_value)
+	if not _full and not _ready_sent and value >= max_value:
+		_ready_sent = true
+		EventBus.awakening_ready.emit()
 
 func _trigger_full() -> void:
 	if _full:
