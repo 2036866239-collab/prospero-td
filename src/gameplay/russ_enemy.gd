@@ -44,7 +44,7 @@ func _enter_phase2() -> void:
 	_haste_mult = PHASE2_SPEED_MULT
 	EventBus.hint_requested.emit("狼王狂怒！鲁斯召唤了雷霆狼骑")
 	Feel.russ_skill("summon", global_position)   # 8px 震屏 + 红光冲击环 + 狼嚎
-	var thunder: EnemyData = LevelLoader.enemies().get(&"thunderwolf")
+	var thunder: EnemyData = LevelLoader.current_enemies().get(&"thunderwolf")
 	if thunder != null and path != null and get_parent() != null:
 		for i in PHASE2_SUMMON_COUNT:
 			var summoned := Enemy.spawn(thunder, path, 1.0, get_parent())

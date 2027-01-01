@@ -329,6 +329,9 @@ func _ready() -> void:
 
 # ---------------------------------------------------------------- 顶部
 
+func _is_level2() -> bool:
+	return LevelLoader.current_level_id() == LevelLoader.LEVEL02_ID
+
 func _build_top_left() -> void:
 	var panel := UiStyle.make_panel(7)
 	_panel_tl = panel
@@ -400,7 +403,7 @@ func _build_top_center() -> void:
 	var awk_hb := HBoxContainer.new()
 	awk_hb.alignment = BoxContainer.ALIGNMENT_CENTER
 	awk_hb.add_theme_constant_override("separation", 7)
-	var awk_title := UiStyle.make_label("原体之怒 · 末波触发", 12, UiStyle.PARCHMENT)
+	var awk_title := UiStyle.make_label("信标充能 · 末波点亮" if _is_level2() else "原体之怒 · 末波触发", 12, UiStyle.PARCHMENT)
 	awk_hb.add_child(awk_title)
 	_awake_bar = ProgressBar.new()
 	_awake_bar.custom_minimum_size = Vector2(179, 16)
@@ -891,7 +894,11 @@ func _on_wave_cleared_hud(index: int) -> void:
 	_refresh_timeline_status()
 
 func _on_lane_unlocked(lane_name: String) -> void:
-	var text := "北侧空降！新入口开启" if lane_name == "north" else "新入口开启！"
+	var text := "新入口开启！"
+	if lane_name == "north":
+		text = "北侧空降！新入口开启"
+	elif lane_name == "east":
+		text = "东侧裂隙！新入口开启"
 	_show_banner(text, UiStyle.DANGER)
 
 func _on_wave_prep_tick(seconds_left: float, rush_bonus: int) -> void:
@@ -940,6 +947,8 @@ func _on_awakening_changed(value: float, max_value: float) -> void:
 	_awake_value_label.text = "%d / %d" % [int(round(value)), int(round(max_value))]
 
 func _on_awakening_ready() -> void:
+	if _is_level2():
+		return
 	_awaken_button.visible = true
 	_awaken_button.disabled = _ui_locked()
 	_show_toast("觉醒已满：可点击「发动原体之怒」提前收尾，但没打完 8 波只能拿 2 星", 4.5, true)
@@ -957,7 +966,7 @@ func _on_awakening_started() -> void:
 	_teach_label.visible = false
 	_set_gameplay_hud_visible(false)
 	_skip_hint.visible = true
-	_show_banner("原体之怒！", UiStyle.GOLD)
+	_show_banner("信标亮起！" if _is_level2() else "原体之怒！", UiStyle.GOLD)
 	_refresh_affordability()
 
 func _on_cutscene_line(text: String) -> void:
@@ -1167,17 +1176,27 @@ func _show_end(victory: bool) -> void:
 	_banner.visible = false
 	_speed_button.disabled = true
 	_pause_button.disabled = true
+	var lv2 := _is_level2()
 	if victory:
-		_overlay_title.text = "原体之怒！"
-		_overlay_sub.text = "普罗斯佩罗仍在燃烧。但千子逃过了灭亡。"
+		if lv2:
+			_overlay_title.text = "信标亮起！"
+			_overlay_sub.text = "信标亮起，千子在巫师之星扎下根。只是回家的路，已永远消失。"
+		else:
+			_overlay_title.text = "原体之怒！"
+			_overlay_sub.text = "普罗斯佩罗仍在燃烧。但千子逃过了灭亡。"
 	else:
-		_overlay_title.text = "城门失守……"
-		_overlay_sub.text = "守军全灭，千子的城市陷落。"
+		if lv2:
+			_overlay_title.text = "信标熄灭……"
+			_overlay_sub.text = "信标熄灭，流亡者被困在陌生的星辰之间。"
+		else:
+			_overlay_title.text = "城门失守……"
+			_overlay_sub.text = "守军全灭，千子的城市陷落。"
 	var early_text := ""
 	if victory and _total_waves > 0 and _waves_cleared_count < _total_waves:
 		early_text = "（提前发动，仅清 %d / %d 波）" % [_waves_cleared_count, _total_waves]
-	_overlay_stats.text = "击杀 %d · 城门耐久 %d / %d · %s · 难度：%s%s" % [_kills, _gate_value, _gate_max, _stars_text(), GameSettings.difficulty_name(), early_text]
-	if victory:
+	var hp_word := "信标耐久" if lv2 else "城门耐久"
+	_overlay_stats.text = "击杀 %d · %s %d / %d · %s · 难度：%s%s" % [_kills, hp_word, _gate_value, _gate_max, _stars_text(), GameSettings.difficulty_name(), early_text]
+	if victory and not lv2:
 		_end_comic.open()
 	else:
 		_reveal_end_panel()

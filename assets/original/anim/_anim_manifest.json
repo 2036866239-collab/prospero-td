@@ -234,6 +234,196 @@
         "attack": 12,
         "death": 10
       }
+    },
+    "blue_horror": {
+      "cell": [
+        128,
+        128
+      ],
+      "display_height": 116,
+      "frames": {
+        "idle": 8,
+        "walk": 10,
+        "attack": 8,
+        "hurt": 4,
+        "death": 9
+      },
+      "fps": {
+        "idle": 8,
+        "walk": 12,
+        "attack": 12,
+        "hurt": 15,
+        "death": 12
+      },
+      "counts": {
+        "idle": 8,
+        "walk": 10,
+        "attack": 8,
+        "hurt": 4,
+        "death": 9
+      },
+      "anchor": "bottom_center",
+      "facing": "right",
+      "files": {
+        "idle": "blue_horror_idle.png",
+        "walk": "blue_horror_walk.png",
+        "attack": "blue_horror_attack.png",
+        "hurt": "blue_horror_hurt.png",
+        "death": "blue_horror_death.png"
+      },
+      "preview_cell_px": 128
+    },
+    "pink_horror": {
+      "cell": [
+        128,
+        128
+      ],
+      "display_height": 134,
+      "frames": {
+        "idle": 8,
+        "walk": 10,
+        "attack": 8,
+        "hurt": 4,
+        "death": 9
+      },
+      "fps": {
+        "idle": 8,
+        "walk": 12,
+        "attack": 12,
+        "hurt": 15,
+        "death": 12
+      },
+      "counts": {
+        "idle": 8,
+        "walk": 10,
+        "attack": 8,
+        "hurt": 4,
+        "death": 9
+      },
+      "anchor": "bottom_center",
+      "facing": "right",
+      "files": {
+        "idle": "pink_horror_idle.png",
+        "walk": "pink_horror_walk.png",
+        "attack": "pink_horror_attack.png",
+        "hurt": "pink_horror_hurt.png",
+        "death": "pink_horror_death.png"
+      },
+      "preview_cell_px": 128
+    },
+    "flamer_of_tzeentch": {
+      "cell": [
+        128,
+        128
+      ],
+      "display_height": 110,
+      "frames": {
+        "idle": 8,
+        "walk": 10,
+        "attack": 8,
+        "hurt": 4,
+        "death": 9
+      },
+      "fps": {
+        "idle": 8,
+        "walk": 12,
+        "attack": 12,
+        "hurt": 15,
+        "death": 12
+      },
+      "counts": {
+        "idle": 8,
+        "walk": 10,
+        "attack": 8,
+        "hurt": 4,
+        "death": 9
+      },
+      "anchor": "bottom_center",
+      "facing": "right",
+      "files": {
+        "idle": "flamer_of_tzeentch_idle.png",
+        "walk": "flamer_of_tzeentch_walk.png",
+        "attack": "flamer_of_tzeentch_attack.png",
+        "hurt": "flamer_of_tzeentch_hurt.png",
+        "death": "flamer_of_tzeentch_death.png"
+      },
+      "preview_cell_px": 128
+    },
+    "screamer": {
+      "cell": [
+        160,
+        160
+      ],
+      "display_height": 142,
+      "frames": {
+        "idle": 8,
+        "walk": 10,
+        "attack": 8,
+        "hurt": 4,
+        "death": 9
+      },
+      "fps": {
+        "idle": 8,
+        "walk": 12,
+        "attack": 12,
+        "hurt": 15,
+        "death": 12
+      },
+      "counts": {
+        "idle": 8,
+        "walk": 10,
+        "attack": 8,
+        "hurt": 4,
+        "death": 9
+      },
+      "anchor": "bottom_center",
+      "facing": "right",
+      "files": {
+        "idle": "screamer_idle.png",
+        "walk": "screamer_walk.png",
+        "attack": "screamer_attack.png",
+        "hurt": "screamer_hurt.png",
+        "death": "screamer_death.png"
+      },
+      "preview_cell_px": 160
+    },
+    "chaos_spawn": {
+      "cell": [
+        160,
+        160
+      ],
+      "display_height": 154,
+      "frames": {
+        "idle": 8,
+        "walk": 10,
+        "attack": 8,
+        "hurt": 4,
+        "death": 9
+      },
+      "fps": {
+        "idle": 8,
+        "walk": 12,
+        "attack": 12,
+        "hurt": 15,
+        "death": 12
+      },
+      "counts": {
+        "idle": 8,
+        "walk": 10,
+        "attack": 8,
+        "hurt": 4,
+        "death": 9
+      },
+      "anchor": "bottom_center",
+      "facing": "right",
+      "files": {
+        "idle": "chaos_spawn_idle.png",
+        "walk": "chaos_spawn_walk.png",
+        "attack": "chaos_spawn_attack.png",
+        "hurt": "chaos_spawn_hurt.png",
+        "death": "chaos_spawn_death.png"
+      },
+      "preview_cell_px": 160
     }
   }
 }

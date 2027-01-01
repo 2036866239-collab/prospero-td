@@ -15,7 +15,7 @@ func _ready() -> void:
 	theme = UiStyle.make_theme()
 	UiStyle.apply_ui_root(self)
 	AudioManager.play_music(AudioManager.BGM_PATH)
-	_comic = LevelLoader.comic()
+	_comic = LevelLoader.current_comic()
 
 	var bg := ColorRect.new()
 	bg.color = Color(0.045, 0.03, 0.02)
@@ -104,4 +104,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			_next_page()
 
 func _finish() -> void:
-	get_tree().change_scene_to_file("res://scenes/game.tscn")
+	if LevelLoader.current_level_id() == LevelLoader.LEVEL02_ID:
+		get_tree().change_scene_to_file("res://scenes/intro_video.tscn")
+	else:
+		get_tree().change_scene_to_file("res://scenes/game.tscn")

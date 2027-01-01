@@ -82,7 +82,10 @@ func _ready() -> void:
 	HitStop.set_blocked(false)
 	HitStop.set_speed(1.0)
 	_last_real_usec = Time.get_ticks_usec()
-	level = LevelLoader.level01()
+	# 命令行 --level2 直接进第二关（自测/调试）；正常流程由主菜单设置 LevelLoader.selected_level
+	if "--level2" in OS.get_cmdline_user_args():
+		LevelLoader.selected_level = LevelLoader.LEVEL02_ID
+	level = LevelLoader.current_level()
 	for i in level.lane_names.size():
 		var w := level.lane_unlock_wave[i] if i < level.lane_unlock_wave.size() else 1
 		_unlocked_lanes[level.lane_names[i]] = w <= 1
@@ -114,12 +117,13 @@ func _ready() -> void:
 	add_child(build_system)
 	build_system.configure(economy, slots, towers_root, projectiles_root, fx_root, soldiers_root, paths)
 
-	sanctuary = Sanctuary.new()
-	sanctuary.name = "Sanctuary"
-	sanctuary.position = level.sanctuary_pos
-	sanctuary.fx_parent = fx_root
-	sanctuary.configure(level)
-	world_root.add_child(sanctuary)
+	if level.has_sanctuary:
+		sanctuary = Sanctuary.new()
+		sanctuary.name = "Sanctuary"
+		sanctuary.position = level.sanctuary_pos
+		sanctuary.fx_parent = fx_root
+		sanctuary.configure(level)
+		world_root.add_child(sanctuary)
 
 	hud = Hud.new()
 	hud.name = "Hud"
@@ -181,21 +185,22 @@ func _build_map() -> void:
 	soldiers_root = _make_layer("Soldiers", 7)
 	soldiers_root.y_sort_enabled = true
 
-	# 马格努斯常规叠层（右上金字塔顶，坐姿呼吸；觉醒时切换立绘并放大）
-	_magnus = Sprite2D.new()
-	_magnus.name = "MagnusOverlay"
-	_magnus.z_index = 16
-	var thr_path := MAGNUS_THRONE if ResourceLoader.exists(MAGNUS_THRONE) else SPRITE_SITTING
-	var thr_h := level.magnus_throne_height if ResourceLoader.exists(MAGNUS_THRONE) else 260.0
-	var fade_sh := Shader.new()
-	fade_sh.code = MAGNUS_FADE_SHADER
-	_magnus_fade_mat = ShaderMaterial.new()
-	_magnus_fade_mat.shader = fade_sh
-	_magnus_fade_mat.set_shader_parameter("fade_start", 0.76)
-	_apply_magnus_sprite(thr_path, thr_h)
-	_magnus.position = level.magnus_anchor
-	_magnus_base_y = level.magnus_anchor.y
-	world_root.add_child(_magnus)
+	if level.has_magnus:
+		# 马格努斯常规叠层（右上金字塔顶，坐姿呼吸；觉醒时切换立绘并放大）
+		_magnus = Sprite2D.new()
+		_magnus.name = "MagnusOverlay"
+		_magnus.z_index = 16
+		var thr_path := MAGNUS_THRONE if ResourceLoader.exists(MAGNUS_THRONE) else SPRITE_SITTING
+		var thr_h := level.magnus_throne_height if ResourceLoader.exists(MAGNUS_THRONE) else 260.0
+		var fade_sh := Shader.new()
+		fade_sh.code = MAGNUS_FADE_SHADER
+		_magnus_fade_mat = ShaderMaterial.new()
+		_magnus_fade_mat.shader = fade_sh
+		_magnus_fade_mat.set_shader_parameter("fade_start", 0.76)
+		_apply_magnus_sprite(thr_path, thr_h)
+		_magnus.position = level.magnus_anchor
+		_magnus_base_y = level.magnus_anchor.y
+		world_root.add_child(_magnus)
 
 	# 双 lane：main + north（第 5 波开启），各自一条 Path2D
 	for path_index in level.paths.size():
@@ -497,7 +502,10 @@ func _start_awakening() -> void:
 	Engine.time_scale = 1.0
 	get_tree().paused = true
 	EventBus.awakening_started.emit()
-	print("[awakening] 原体之怒触发（第 %d 波, kills=%d, gate=%d）" % [wave_director.wave_index() + 1, _kills, economy.gate_hp])
+	if level.has_magnus:
+		print("[awakening] 原体之怒触发（第 %d 波, kills=%d, gate=%d）" % [wave_director.wave_index() + 1, _kills, economy.gate_hp])
+	else:
+		print("[awakening] 信标点亮（第 %d 波, kills=%d, gate=%d）" % [wave_director.wave_index() + 1, _kills, economy.gate_hp])
 	# 清场：所有敌人（含正在死亡淡出的残骸）、飞行中的弹道、飘字与特效全部立即移除
 	for e in Enemy.active.duplicate():
 		if is_instance_valid(e):
@@ -510,7 +518,10 @@ func _start_awakening() -> void:
 	for s in BarracksSoldier.active.duplicate():
 		if is_instance_valid(s):
 			s.visible = false
-	await _play_awakening_sequence()
+	if level.has_magnus:
+		await _play_awakening_sequence()
+	else:
+		await _play_beacon_ending_sequence()
 	EventBus.victory.emit()
 
 ## 演出可中断等待：按真实帧时间累计，_skip_cutscene 置位时立即返回（GameSession 为 ALWAYS，暂停中照跑）
@@ -766,6 +777,52 @@ func _play_awakening_sequence_fallback() -> void:
 	dim_layer.queue_free()
 	blast_layer.queue_free()
 
+## 第二关结局演出：镜头推近中央祭坛的水晶方尖碑（信标），紫光 + 震屏 + 两句字幕 → 镜头拉回。
+## 此时树处于 paused（GameSession 自身 ALWAYS，补间/计时照跑）；可被 _skip_cutscene 跳过。
+func _play_beacon_ending_sequence() -> void:
+	shake(1.2, 8.0)
+	EventBus.flash_requested.emit(Color(0.72, 0.5, 1.0), 0.55, 0.5)
+	var zoom_target := 1.25
+	var half := Vector2(1280.0 / zoom_target, 720.0 / zoom_target)
+	var focus := level.beacon_anchor
+	focus.x = clampf(focus.x, half.x, 2560.0 - half.x)
+	focus.y = clampf(focus.y, half.y, 1440.0 - half.y)
+	var tw_cam := create_tween()
+	tw_cam.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	tw_cam.set_parallel(true)
+	tw_cam.tween_property(_camera, "position", focus, 0.9).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+	tw_cam.tween_property(_camera, "zoom", Vector2(zoom_target, zoom_target), 0.9).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+	EventBus.cutscene_line.emit("信标亮起，紫光照亮了巫师之星的荒原。")
+	await _cutscene_wait(1.7)
+	if _skip_cutscene:
+		_kill_tweens([tw_cam])
+		_restore_camera()
+		return
+	shake(0.6, 6.0)
+	EventBus.flash_requested.emit(Color(0.85, 0.7, 1.0), 0.4, 0.45)
+	EventBus.cutscene_line.emit("信标亮起，千子在这颗星球扎下了根。")
+	await _cutscene_wait(1.6)
+	if _skip_cutscene:
+		_kill_tweens([tw_cam])
+		_restore_camera()
+		return
+	var tw_back := create_tween()
+	tw_back.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	tw_back.set_parallel(true)
+	tw_back.tween_property(_camera, "zoom", Vector2.ONE, 0.7).set_trans(Tween.TRANS_CUBIC)
+	tw_back.tween_property(_camera, "position", MAP_CENTER, 0.7).set_trans(Tween.TRANS_CUBIC)
+	await _cutscene_wait(0.75)
+	if _skip_cutscene:
+		_kill_tweens([tw_back])
+		_restore_camera()
+		return
+	_restore_camera()
+
+func _restore_camera() -> void:
+	if _camera != null:
+		_camera.zoom = Vector2.ONE
+		_camera.position = MAP_CENTER
+
 ## 跳过演出时的清理：停掉补间、镜头立即复位、释放暗场/冲击波层
 func _cleanup_fallback_cutscene(dim_layer: CanvasLayer, blast_layer: CanvasLayer, tweens: Array[Tween]) -> void:
 	_kill_tweens(tweens)
@@ -802,7 +859,10 @@ func _on_victory() -> void:
 	HitStop.set_speed(1.0)
 	Engine.time_scale = 1.0
 	get_tree().paused = true
-	print("[GameSession] 胜利：原体之怒，击杀 %d，城门耐久 %d/%d" % [_kills, economy.gate_hp, level.gate_hp])
+	if level.has_magnus:
+		print("[GameSession] 胜利：原体之怒，击杀 %d，城门耐久 %d/%d" % [_kills, economy.gate_hp, level.gate_hp])
+	else:
+		print("[GameSession] 胜利：信标亮起，击杀 %d，信标耐久 %d/%d" % [_kills, economy.gate_hp, level.gate_hp])
 	if _autotest:
 		_autotest_finish(true)
 
@@ -814,7 +874,10 @@ func _on_defeat() -> void:
 	HitStop.set_speed(1.0)
 	Engine.time_scale = 1.0
 	get_tree().paused = true
-	print("[GameSession] 失败：城门耐久归零，击杀 %d" % _kills)
+	if level.has_magnus:
+		print("[GameSession] 失败：城门耐久归零，击杀 %d" % _kills)
+	else:
+		print("[GameSession] 失败：信标耐久归零，击杀 %d" % _kills)
 	if _autotest:
 		_autotest_finish(false)
 
@@ -911,8 +974,8 @@ func _autotest_shots() -> void:
 
 ## 自测第一次胜利后自动重载场景再跑一局，验证重启/重试路径（EventBus 连接不泄漏、全局状态被清理）
 func _autotest_finish(won: bool) -> void:
-	if won and _waves_cleared != 8:
-		push_error("自测预计清除 8 波，实际清除 %d 波。" % _waves_cleared)
+	if won and _waves_cleared != level.waves.size():
+		push_error("自测预计清除 %d 波，实际清除 %d 波。" % [level.waves.size(), _waves_cleared])
 		get_tree().quit(1)
 		return
 	print("[autotest] RESULT=%s kills=%d gold=%d gate=%d" % ["VICTORY" if won else "DEFEAT", _kills, economy.gold, economy.gate_hp])

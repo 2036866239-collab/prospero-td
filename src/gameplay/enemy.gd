@@ -393,7 +393,7 @@ func _nearest_tower(max_range: float) -> Tower:
 func _fire_debuff_shot() -> void:
 	if not is_instance_valid(_shoot_target):
 		return
-	_shoot_target.apply_rate_debuff(0.75, 3.0, "灰猎手压制")
+	_shoot_target.apply_rate_debuff(0.75, 3.0, data.ranged_debuff_label)
 	var fx_root := get_tree().get_first_node_in_group("fx_layer")
 	if fx_root != null:
 		Fx.burst(fx_root, FX_EXPLOSION, _shoot_target.global_position + Vector2(0, -60.0), 70.0, 0.2, 0.6, 1.1)
@@ -489,6 +489,7 @@ func _die() -> void:
 	_pending_state = ""
 	EventBus.enemy_died.emit(self, gold_reward)
 	Feel.kill(self)   # 残骸 + 金币飞 HUD（0.35s）+「+X」飘字 + 金币音 + 精英微震
+	_spawn_splits()
 	if _use_anim:
 		_set_anim("death")
 		_death_fade = _death_duration + 0.05
@@ -498,6 +499,20 @@ func _die() -> void:
 		_sprite.self_modulate = Color.WHITE
 	if _anim != null:
 		_anim.self_modulate = Color.WHITE
+
+## 死亡分裂（粉惧妖 → 蓝惧妖）：在死亡位置前后裂出 split_count 只，血量倍率沿用父体
+func _spawn_splits() -> void:
+	if data.split_target == null or data.split_count <= 0 or path == null:
+		return
+	var parent := get_parent()
+	if parent == null:
+		return
+	var hp_mult := max_hp / maxf(data.max_hp, 1.0)
+	for i in data.split_count:
+		var e := Enemy.spawn(data.split_target, path, hp_mult, parent)
+		if e != null:
+			var off := (float(i) - float(data.split_count - 1) * 0.5) * 26.0
+			e.place_at_distance(clampf(_distance + off, 0.0, maxf(_path_length - 1.0, 0.0)))
 
 func _update_death(delta: float) -> void:
 	if _death_fade < 0.0:

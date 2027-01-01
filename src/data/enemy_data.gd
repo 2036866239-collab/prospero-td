@@ -25,3 +25,6 @@ extends Resource
 @export var aura_radius: float = 0.0       ## >0：光环半径（影响范围内塔的攻速）
 @export var aura_rate_mult: float = 1.0    ## 光环攻速倍率（0.75 = -25%，0.7 = -30%）
 @export var aura_psychic_only: bool = false ## 光环只影响灵能塔（data.is_psychic）
+@export var ranged_debuff_label: String = "灰猎手压制"   ## 远程对射减益名（灰猎手/火焰妖共用）
+@export var split_target: EnemyData = null              ## 死亡分裂出的敌人（粉惧妖 → 蓝惧妖）
+@export var split_count: int = 0                        ## 死亡分裂数量（0 = 不分裂）

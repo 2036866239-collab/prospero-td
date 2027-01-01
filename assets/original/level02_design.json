@@ -1,0 +1,711 @@
+{
+  "version": "v1.1（第二关 · 巫师之星：赤色流亡）",
+  "level": "第二关 · 巫师之星：赤色流亡",
+  "player_identity": "流亡的千子连长（阿里曼视角），与第一关一致",
+  "lore_note": "马格努斯撕开裂隙把千子残部送进巫师之星；灵能信标竖起，奸奇恶魔与太空野狼追兵沿椭圆环路涌来。信标亮起即胜利，信标熄灭即失败。",
+  "background": "backgrounds/bg_level02_sortiarius.png",
+  "map_meta": "level02_map_meta.json",
+  "intro_video": "video/level02_intro.ogv",
+  "comic": [
+    {
+      "id": 1,
+      "file": "comic/prologue2_01_rift_opens.png",
+      "size": [
+        2560,
+        1440
+      ],
+      "caption": "马格努斯冲向狼王，灵能在他身后撕开巨大裂隙。"
+    },
+    {
+      "id": 2,
+      "file": "comic/prologue2_02_into_the_rift.png",
+      "size": [
+        2560,
+        1440
+      ],
+      "caption": "千子残部被吸入传送门，回望燃烧的故乡。"
+    },
+    {
+      "id": 3,
+      "file": "comic/prologue2_03_landing.png",
+      "size": [
+        2560,
+        1440
+      ],
+      "caption": "他们坠落在紫色虚空中的巫师之星，恶魔从四面窥视。"
+    },
+    {
+      "id": 4,
+      "file": "comic/prologue2_04_the_beacon.png",
+      "size": [
+        2560,
+        1440
+      ],
+      "caption": "千子竖起灵能信标，邪神的低语在星间回响。"
+    },
+    {
+      "id": 5,
+      "file": "comic/prologue2_05_the_hunters_come.png",
+      "size": [
+        2560,
+        1440
+      ],
+      "caption": "狼群追兵穿过裂隙而来——巫师之星的第一夜开始了。"
+    }
+  ],
+  "awakening": {
+    "max": 100,
+    "gain": {
+      "natural_per_10s_in_combat": 0,
+      "on_wave_clear": [
+        6,
+        6,
+        7,
+        7,
+        8,
+        8,
+        8,
+        8,
+        9,
+        9,
+        9,
+        0
+      ],
+      "on_enemy_leak": 0,
+      "on_tower_destroyed": 0,
+      "force_full_on_wave12_clear": true
+    },
+    "note": "前 11 波累计 85 点（攒不满，不能提前发动）；第 12 波清空强制拉满 → 信标点亮结局演出。",
+    "trigger_sequence": [
+      "信标充能条达到 100（第 12 波清空保底拉满）",
+      "时停/冻结输入：镜头推近中央祭坛的水晶方尖碑，紫光闪屏 + 震屏",
+      "清场：场上所有敌人立即死亡（不给金币）",
+      "结局字幕：『信标亮起，千子在巫师之星扎下根。只是回家的路，已永远消失。』→ 胜利结算"
+    ],
+    "defeat": "信标耐久归零 → 失败"
+  },
+  "economy": {
+    "starting_gold": 300,
+    "gate_hp": 100,
+    "leak_damage": {
+      "blue_horror": 2,
+      "pink_horror": 3,
+      "flamer_of_tzeentch": 3,
+      "screamer": 2,
+      "chaos_spawn": 6,
+      "blood_claw": 4,
+      "grey_hunter": 5,
+      "thunderwolf": 8
+    },
+    "wave_clear_gold": [
+      22,
+      24,
+      26,
+      28,
+      28,
+      28,
+      28,
+      28,
+      28,
+      28,
+      28,
+      0
+    ]
+  },
+  "enemies": {
+    "blue_horror": {
+      "sprite": "sprites/enemy_tz_blue_horror.png",
+      "hp": 45,
+      "speed": 82,
+      "armor": 0,
+      "energy_res": 0.0,
+      "reward": 5,
+      "trait": "群魔小卒：血少、跑得快、成群涌来，用溅射清"
+    },
+    "pink_horror": {
+      "sprite": "sprites/enemy_tz_pink_horror.png",
+      "hp": 110,
+      "speed": 55,
+      "armor": 1,
+      "energy_res": 0.05,
+      "reward": 10,
+      "trait": "死亡分裂：死后原地裂成 2 只蓝惧妖",
+      "split_into": "blue_horror",
+      "split_count": 2
+    },
+    "flamer_of_tzeentch": {
+      "sprite": "sprites/enemy_tz_flamer_of_tzeentch.png",
+      "hp": 95,
+      "speed": 60,
+      "armor": 0,
+      "energy_res": 0.2,
+      "reward": 12,
+      "trait": "飞行喷火：悬停在塔附近喷火，使该塔 3 秒攻速 -25%，只打塔"
+    },
+    "screamer": {
+      "sprite": "sprites/enemy_tz_screamer.png",
+      "hp": 70,
+      "speed": 120,
+      "armor": 0,
+      "energy_res": 0.15,
+      "reward": 8,
+      "trait": "快速飞行：无视阻挡，高速直扑信标"
+    },
+    "chaos_spawn": {
+      "sprite": "sprites/enemy_tz_chaos_spawn.png",
+      "hp": 900,
+      "speed": 32,
+      "armor": 6,
+      "energy_res": 0.1,
+      "reward": 34,
+      "trait": "重甲肉盾：物理伤害被护甲大幅削减，灵能（能量）伤害克制"
+    },
+    "blood_claw": {
+      "sprite": "sprites/enemy_sw_blood_claw.png",
+      "hp": 60,
+      "speed": 60,
+      "armor": 0,
+      "energy_res": 0.0,
+      "reward": 9,
+      "trait": "群狼本能：同屏血爪 ≥ 8 时移速 +15%"
+    },
+    "grey_hunter": {
+      "sprite": "sprites/enemy_sw_grey_hunter.png",
+      "hp": 120,
+      "speed": 42,
+      "armor": 1,
+      "energy_res": 0.1,
+      "reward": 13,
+      "trait": "远程对射：进入最近塔 140px 内停下射击，使该塔 3 秒内攻速 -25%，再继续前进"
+    },
+    "thunderwolf": {
+      "sprite": "sprites/enemy_sw_thunderwolf_rider.png",
+      "hp": 130,
+      "speed": 86,
+      "armor": 0,
+      "energy_res": 0.0,
+      "reward": 15,
+      "trait": "冲锋：无视兵营阻挡，首次撞到阻挡单位造成一次伤害"
+    }
+  },
+  "waves": [
+    {
+      "wave": 1,
+      "name": "恶魔试探",
+      "teach": "造第一座塔：敌人沿西弧绕过来",
+      "groups": [
+        {
+          "lane": "west",
+          "enemy": "blue_horror",
+          "count": 7,
+          "interval": 1.9,
+          "delay": 1.0
+        }
+      ]
+    },
+    {
+      "wave": 2,
+      "name": "粉惧妖分裂",
+      "teach": "粉惧妖死后裂成 2 只蓝惧妖：用溅射清群",
+      "groups": [
+        {
+          "lane": "west",
+          "enemy": "pink_horror",
+          "count": 3,
+          "interval": 3.6,
+          "delay": 0.0
+        },
+        {
+          "lane": "west",
+          "enemy": "blue_horror",
+          "count": 6,
+          "interval": 1.5,
+          "delay": 8.0
+        }
+      ]
+    },
+    {
+      "wave": 3,
+      "name": "尖啸扑来",
+      "teach": "尖啸者会飞、无视兵营，高速直扑信标",
+      "groups": [
+        {
+          "lane": "west",
+          "enemy": "screamer",
+          "count": 4,
+          "interval": 2.4,
+          "delay": 0.0
+        },
+        {
+          "lane": "west",
+          "enemy": "blue_horror",
+          "count": 7,
+          "interval": 1.2,
+          "delay": 5.0
+        },
+        {
+          "lane": "west",
+          "enemy": "pink_horror",
+          "count": 2,
+          "interval": 3.4,
+          "delay": 13.0
+        }
+      ]
+    },
+    {
+      "wave": 4,
+      "name": "东侧裂隙",
+      "teach": "第二入口开启：东弧 + 共享塔位",
+      "unlock_lane": "east",
+      "groups": [
+        {
+          "lane": "east",
+          "enemy": "blue_horror",
+          "count": 8,
+          "interval": 1.2,
+          "delay": 0.0
+        },
+        {
+          "lane": "east",
+          "enemy": "pink_horror",
+          "count": 3,
+          "interval": 3.0,
+          "delay": 8.0
+        },
+        {
+          "lane": "west",
+          "enemy": "blue_horror",
+          "count": 6,
+          "interval": 1.4,
+          "delay": 3.0
+        },
+        {
+          "lane": "east",
+          "enemy": "screamer",
+          "count": 3,
+          "interval": 2.4,
+          "delay": 16.0
+        }
+      ]
+    },
+    {
+      "wave": 5,
+      "name": "混沌卵登场",
+      "teach": "混沌卵重甲：用灵能（能量）伤害破甲",
+      "groups": [
+        {
+          "lane": "west",
+          "enemy": "chaos_spawn",
+          "count": 1,
+          "interval": 1.0,
+          "delay": 0.0
+        },
+        {
+          "lane": "west",
+          "enemy": "blue_horror",
+          "count": 8,
+          "interval": 1.0,
+          "delay": 3.0
+        },
+        {
+          "lane": "east",
+          "enemy": "pink_horror",
+          "count": 3,
+          "interval": 2.8,
+          "delay": 6.0
+        }
+      ]
+    },
+    {
+      "wave": 6,
+      "name": "火焰妖灼烧",
+      "teach": "火焰妖会飞，悬停喷火让塔攻速 -25%，优先点掉",
+      "groups": [
+        {
+          "lane": "west",
+          "enemy": "flamer_of_tzeentch",
+          "count": 4,
+          "interval": 2.8,
+          "delay": 0.0
+        },
+        {
+          "lane": "east",
+          "enemy": "blue_horror",
+          "count": 12,
+          "interval": 0.8,
+          "delay": 4.0
+        },
+        {
+          "lane": "west",
+          "enemy": "chaos_spawn",
+          "count": 1,
+          "interval": 1.0,
+          "delay": 8.0
+        },
+        {
+          "lane": "east",
+          "enemy": "screamer",
+          "count": 6,
+          "interval": 1.6,
+          "delay": 8.0
+        }
+      ]
+    },
+    {
+      "wave": 7,
+      "name": "狼群追兵",
+      "teach": "太空野狼追上来了：血爪 + 灰猎手远程对射",
+      "groups": [
+        {
+          "lane": "west",
+          "enemy": "blood_claw",
+          "count": 12,
+          "interval": 1.0,
+          "delay": 0.0
+        },
+        {
+          "lane": "east",
+          "enemy": "grey_hunter",
+          "count": 5,
+          "interval": 2.0,
+          "delay": 6.0
+        },
+        {
+          "lane": "east",
+          "enemy": "blue_horror",
+          "count": 10,
+          "interval": 0.9,
+          "delay": 2.0
+        },
+        {
+          "lane": "west",
+          "enemy": "pink_horror",
+          "count": 5,
+          "interval": 2.4,
+          "delay": 10.0
+        },
+        {
+          "lane": "west",
+          "enemy": "chaos_spawn",
+          "count": 2,
+          "interval": 4.6,
+          "delay": 14.0
+        }
+      ]
+    },
+    {
+      "wave": 8,
+      "name": "双弧乱流",
+      "teach": "敌人随机走左右两路：两条弧线都要守",
+      "groups": [
+        {
+          "lanes": [
+            "west",
+            "east"
+          ],
+          "enemy": "chaos_spawn",
+          "count": 4,
+          "interval": 3.4,
+          "delay": 0.0
+        },
+        {
+          "lanes": [
+            "west",
+            "east"
+          ],
+          "enemy": "flamer_of_tzeentch",
+          "count": 4,
+          "interval": 2.6,
+          "delay": 4.0
+        },
+        {
+          "lanes": [
+            "west",
+            "east"
+          ],
+          "enemy": "screamer",
+          "count": 8,
+          "interval": 1.4,
+          "delay": 2.0
+        },
+        {
+          "lanes": [
+            "west",
+            "east"
+          ],
+          "enemy": "pink_horror",
+          "count": 6,
+          "interval": 2.0,
+          "delay": 6.0
+        },
+        {
+          "lanes": [
+            "west",
+            "east"
+          ],
+          "enemy": "blue_horror",
+          "count": 14,
+          "interval": 0.65,
+          "delay": 10.0
+        },
+        {
+          "lanes": [
+            "west",
+            "east"
+          ],
+          "enemy": "blue_horror",
+          "count": 12,
+          "interval": 0.75,
+          "delay": 12.0
+        }
+      ]
+    },
+    {
+      "wave": 9,
+      "name": "狼骑追击",
+      "teach": "雷狼骑手冲锋穿过兵营：用减速和高伤塔点杀",
+      "groups": [
+        {
+          "lane": "west",
+          "enemy": "thunderwolf",
+          "count": 6,
+          "interval": 1.8,
+          "delay": 0.0
+        },
+        {
+          "lane": "east",
+          "enemy": "chaos_spawn",
+          "count": 2,
+          "interval": 3.6,
+          "delay": 3.0
+        },
+        {
+          "lane": "east",
+          "enemy": "blue_horror",
+          "count": 14,
+          "interval": 0.65,
+          "delay": 5.0
+        },
+        {
+          "lane": "west",
+          "enemy": "grey_hunter",
+          "count": 6,
+          "interval": 1.8,
+          "delay": 10.0
+        },
+        {
+          "lane": "east",
+          "enemy": "flamer_of_tzeentch",
+          "count": 4,
+          "interval": 2.6,
+          "delay": 12.0
+        },
+        {
+          "lane": "west",
+          "enemy": "chaos_spawn",
+          "count": 1,
+          "interval": 1.0,
+          "delay": 16.0
+        }
+      ]
+    },
+    {
+      "wave": 10,
+      "name": "重甲推进",
+      "teach": "双路混沌卵：灵能 AOE 与奥术方尖碑点杀",
+      "groups": [
+        {
+          "lane": "west",
+          "enemy": "chaos_spawn",
+          "count": 4,
+          "interval": 2.8,
+          "delay": 0.0
+        },
+        {
+          "lane": "west",
+          "enemy": "pink_horror",
+          "count": 8,
+          "interval": 2.0,
+          "delay": 4.0
+        },
+        {
+          "lane": "east",
+          "enemy": "chaos_spawn",
+          "count": 3,
+          "interval": 3.0,
+          "delay": 5.0
+        },
+        {
+          "lane": "east",
+          "enemy": "blue_horror",
+          "count": 14,
+          "interval": 0.65,
+          "delay": 8.0
+        },
+        {
+          "lane": "west",
+          "enemy": "screamer",
+          "count": 7,
+          "interval": 1.5,
+          "delay": 12.0
+        },
+        {
+          "lane": "east",
+          "enemy": "thunderwolf",
+          "count": 6,
+          "interval": 1.7,
+          "delay": 14.0
+        }
+      ]
+    },
+    {
+      "wave": 11,
+      "name": "天与地",
+      "teach": "飞行与地面混编：兵营拦地面，塔清空中",
+      "groups": [
+        {
+          "lane": "west",
+          "enemy": "screamer",
+          "count": 8,
+          "interval": 1.3,
+          "delay": 0.0
+        },
+        {
+          "lane": "east",
+          "enemy": "flamer_of_tzeentch",
+          "count": 5,
+          "interval": 2.2,
+          "delay": 3.0
+        },
+        {
+          "lane": "west",
+          "enemy": "blood_claw",
+          "count": 14,
+          "interval": 0.75,
+          "delay": 6.0
+        },
+        {
+          "lane": "east",
+          "enemy": "thunderwolf",
+          "count": 6,
+          "interval": 1.7,
+          "delay": 8.0
+        },
+        {
+          "lane": "east",
+          "enemy": "pink_horror",
+          "count": 7,
+          "interval": 1.9,
+          "delay": 12.0
+        },
+        {
+          "lane": "west",
+          "enemy": "chaos_spawn",
+          "count": 6,
+          "interval": 2.6,
+          "delay": 12.0
+        },
+        {
+          "lane": "east",
+          "enemy": "chaos_spawn",
+          "count": 5,
+          "interval": 3.0,
+          "delay": 16.0
+        }
+      ]
+    },
+    {
+      "wave": 12,
+      "name": "群魔围城",
+      "teach": "撑住最后一波：清空即点亮信标",
+      "groups": [
+        {
+          "lane": "west",
+          "enemy": "chaos_spawn",
+          "count": 11,
+          "interval": 2.0,
+          "delay": 0.0
+        },
+        {
+          "lane": "east",
+          "enemy": "chaos_spawn",
+          "count": 11,
+          "interval": 2.0,
+          "delay": 4.0
+        },
+        {
+          "lane": "west",
+          "enemy": "flamer_of_tzeentch",
+          "count": 6,
+          "interval": 2.2,
+          "delay": 0.0
+        },
+        {
+          "lane": "east",
+          "enemy": "screamer",
+          "count": 14,
+          "interval": 1.0,
+          "delay": 2.0
+        },
+        {
+          "lane": "west",
+          "enemy": "pink_horror",
+          "count": 8,
+          "interval": 1.8,
+          "delay": 6.0
+        },
+        {
+          "lane": "east",
+          "enemy": "blue_horror",
+          "count": 18,
+          "interval": 0.5,
+          "delay": 6.0
+        },
+        {
+          "lane": "west",
+          "enemy": "blue_horror",
+          "count": 16,
+          "interval": 0.6,
+          "delay": 10.0
+        },
+        {
+          "lane": "east",
+          "enemy": "thunderwolf",
+          "count": 10,
+          "interval": 1.4,
+          "delay": 12.0
+        },
+        {
+          "lane": "west",
+          "enemy": "grey_hunter",
+          "count": 6,
+          "interval": 1.8,
+          "delay": 8.0
+        },
+        {
+          "lane": "east",
+          "enemy": "blood_claw",
+          "count": 16,
+          "interval": 0.7,
+          "delay": 16.0
+        },
+        {
+          "lane": "west",
+          "enemy": "thunderwolf",
+          "count": 6,
+          "interval": 1.8,
+          "delay": 20.0
+        }
+      ]
+    }
+  ],
+  "tower_counters_hint": {
+    "rubric_marine(红字炮台, 物理)": "点杀 grey_hunter / 单只粉惧妖，便宜补位",
+    "sorcerer(巫师尖塔, 能量 AOE)": "清 blue_horror 群、破 chaos_spawn 护甲",
+    "pyramid_nexus(奥术方尖碑, 能量单体)": "对 chaos_spawn / thunderwolf 高伤点杀",
+    "frost_spire(霜晶塔, 减速)": "拖住 screamer 与 thunderwolf 冲锋",
+    "flame_brazier(烈火灵炬塔, 灼烧)": "对付成群的蓝惧妖与分裂后的蓝惧妖",
+    "barracks(千子兵营)": "拦地面恶魔与追兵（飞行单位拦不住）"
+  },
+  "v1_1_note": "2027-01-01：第二关 12 波。西弧开局可走，东弧第 4 波开启。信标充能=觉醒条：前 11 波共 85 点（攒不满、不能提前发动），第 12 波清空拉满 → 信标点亮演出 → 胜利。 平衡校准（2027-01-01，自测机器人 NORMAL）：前 5 波减量、混沌卵 900 血、W11 51 只、W12 122 只压轴；机器人 12 波全通终局信标 52/100（第一关机器人基线 51/100），漏怪分布在 W2/3/4/8/9/10/12。"
+}

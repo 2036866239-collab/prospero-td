@@ -10,6 +10,10 @@ extends RefCounted
 const ORIGINAL_DIR := "res://assets/original/"
 const DESIGN_FILE := "level01_design.json"
 const MAP_FILE := "level01_map_meta_v3.json"
+const DESIGN2_FILE := "level02_design.json"
+const MAP2_FILE := "level02_map_meta.json"
+const LEVEL01_ID := &"level01_prospero"
+const LEVEL02_ID := &"level02_sortiarius"
 const MANIFEST_FILE := "manifest.json"
 const ANIM_MANIFEST := "anim/_anim_manifest.json"
 const MAGNUS_MANIFEST := "anim/_magnus_manifest.json"
@@ -27,6 +31,11 @@ const ENEMY_NAMES := {
 	"rune_priest": "符文祭司",
 	"leman_russ": "黎曼·鲁斯",
 	"storm_raven": "风暴渡鸦",
+	"blue_horror": "蓝惧妖",
+	"pink_horror": "粉惧妖",
+	"flamer_of_tzeentch": "火焰妖",
+	"screamer": "尖啸者",
+	"chaos_spawn": "混沌卵",
 }
 
 static var _level_cache: LevelData = null
@@ -37,6 +46,10 @@ static var _anim_manifest_cache: Dictionary = {}
 static var _magnus_manifest_cache: Dictionary = {}
 static var _buildings_manifest_cache: Dictionary = {}
 static var _ts_manifest_cache: Dictionary = {}
+static var selected_level: StringName = &"level01_prospero"
+static var _level2_cache: LevelData = null
+static var _design2_cache: Dictionary = {}
+static var _enemies2_cache: Dictionary = {}
 
 # ---------------------------------------------------------------- JSON 读取
 
@@ -61,6 +74,26 @@ static func design() -> Dictionary:
 
 static func comic() -> Array:
 	return design().get("comic", [])
+
+static func design2() -> Dictionary:
+	if _design2_cache.is_empty():
+		_design2_cache = _read_json(DESIGN2_FILE)
+	return _design2_cache
+
+static func current_level_id() -> StringName:
+	return selected_level
+
+static func current_design() -> Dictionary:
+	return design2() if selected_level == LEVEL02_ID else design()
+
+static func current_comic() -> Array:
+	return current_design().get("comic", [])
+
+static func current_enemies() -> Dictionary:
+	return enemies2() if selected_level == LEVEL02_ID else enemies()
+
+static func current_level() -> LevelData:
+	return level02() if selected_level == LEVEL02_ID else level01()
 
 static func anim_manifest() -> Dictionary:
 	if _anim_manifest_cache.is_empty():
@@ -152,9 +185,17 @@ static func tex(path: String) -> Texture2D:
 # ---------------------------------------------------------------- 敌人
 
 static func enemies() -> Dictionary:
-	if not _enemies_cache.is_empty():
-		return _enemies_cache
-	var d := design()
+	if _enemies_cache.is_empty():
+		_enemies_cache = _build_enemies(design())
+	return _enemies_cache
+
+static func enemies2() -> Dictionary:
+	if _enemies2_cache.is_empty():
+		_enemies2_cache = _build_enemies(design2())
+	return _enemies2_cache
+
+static func _build_enemies(d: Dictionary) -> Dictionary:
+	var out := {}
 	var leak_damage: Dictionary = d.get("economy", {}).get("leak_damage", {})
 	var ed: Dictionary = d.get("enemies", {})
 	var anims := anim_manifest()
@@ -174,7 +215,6 @@ static func enemies() -> Dictionary:
 		e.trait_text = String(src.get("trait", ""))
 		e.is_boss = (key == "leman_russ")
 		if anims.has(key):
-			# v3：序列帧动画单位（显示高度由动画清单给出）
 			e.anim = anims[key]
 			e.display_height = float(e.anim.get("display_height", 100.0))
 		else:
@@ -203,46 +243,76 @@ static func enemies() -> Dictionary:
 				e.is_flying = true
 				e.can_be_blocked = false
 				e.melee_damage = 0.0
+			"flamer_of_tzeentch":
+				e.is_flying = true
+				e.can_be_blocked = false
+				e.ranged_range = 150.0
+				e.melee_damage = 0.0
+				e.ranged_debuff_label = "火焰妖灼烧"
+			"screamer":
+				e.is_flying = true
+				e.can_be_blocked = false
+				e.melee_damage = 0.0
+			"chaos_spawn":
+				e.melee_damage = 14.0
+			"pink_horror":
+				e.melee_damage = 8.0
+			"blue_horror":
+				e.melee_damage = 5.0
 			_:
 				e.melee_damage = 7.0
-		_enemies_cache[StringName(key)] = e
-	return _enemies_cache
+		out[StringName(key)] = e
+	# 第二遍：解析死亡分裂目标（要求所有敌人都已建好）
+	for key in ed.keys():
+		var src2: Dictionary = ed[key]
+		var tgt := String(src2.get("split_into", ""))
+		if tgt != "" and out.has(StringName(tgt)):
+			var e2: EnemyData = out[StringName(key)]
+			e2.split_target = out[StringName(tgt)]
+			e2.split_count = int(src2.get("split_count", 0))
+	return out
 
 # ---------------------------------------------------------------- 第一关（v3）
 
 static func level01() -> LevelData:
 	if _level_cache != null:
 		return _level_cache
-	var d := design()
-	var meta := _read_json(MAP_FILE)
+	_level_cache = _build_level(design(), _read_json(MAP_FILE), LEVEL01_ID, "第一关 · 普罗斯佩罗之焚", enemies())
+	return _level_cache
+
+static func level02() -> LevelData:
+	if _level2_cache != null:
+		return _level2_cache
+	_level2_cache = _build_level(design2(), _read_json(MAP2_FILE), LEVEL02_ID, "第二关 · 巫师之星：赤色流亡", enemies2())
+	return _level2_cache
+
+static func _build_level(d: Dictionary, meta: Dictionary, level_id: StringName, default_name: String, enemy_map: Dictionary) -> LevelData:
 	if meta.is_empty():
-		push_error("LevelLoader: 缺少 v3 地图元数据 %s" % MAP_FILE)
+		push_error("LevelLoader: 缺少地图元数据（%s）" % default_name)
 	var l := LevelData.new()
-	l.id = &"level01_prospero"
-	l.display_name = String(meta.get("level", "第一关 · 普罗斯佩罗之焚"))
+	l.id = level_id
+	l.display_name = String(meta.get("level", default_name))
 	l.background = tex(ORIGINAL_DIR + String(meta.get("background", "")))
 
-	# lanes：main 在前、north 在后；lane 名 → paths 下标
+	# lanes：按 meta 中的 key 顺序 → paths 下标
 	var lanes: Dictionary = meta.get("lanes", {})
 	var lane_index := {}
 	for lane_name in lanes.keys():
-		if not lanes.has(lane_name):
-			continue
 		lane_index[lane_name] = l.paths.size()
-		l.lane_names.append(lane_name)
+		l.lane_names.append(String(lane_name))
 		l.lane_unlock_wave.append(int(lanes[lane_name].get("unlock_wave", 1)))
 		var pts := PackedVector2Array()
 		for p in lanes[lane_name].get("waypoints", []):
 			pts.append(Vector2(float(p[0]), float(p[1])))
 		l.paths.append(pts)
 
-	# 常规塔位（12~14 个）
+	# 常规塔位
 	var slots := PackedVector2Array()
 	for s in meta.get("tower_spots", []):
 		slots.append(Vector2(float(s["pos"][0]), float(s["pos"][1])))
 	l.tower_slots = slots
 
-	# 固定特殊塔位：金字塔圣所
+	# 固定特殊塔位：金字塔圣所（只有带 special_slots 的关卡才有）
 	var special: Array = meta.get("special_slots", [])
 	if special.size() > 0:
 		l.sanctuary_pos = Vector2(float(special[0]["pos"][0]), float(special[0]["pos"][1]))
@@ -252,6 +322,10 @@ static func level01() -> LevelData:
 		var ability: Dictionary = special_design[0].get("ability", {})
 		l.sanctuary_charge_time = float(ability.get("charge_time", 10.0))
 		l.sanctuary_damage = float(ability.get("damage", 350.0))
+	l.has_sanctuary = special.size() > 0 and special_design.size() > 0
+	l.has_magnus = (level_id == LEVEL01_ID)
+	if meta.has("beacon_anchor"):
+		l.beacon_anchor = Vector2(float(meta["beacon_anchor"][0]), float(meta["beacon_anchor"][1]))
 
 	# 经济
 	var eco: Dictionary = d.get("economy", {})
@@ -259,7 +333,7 @@ static func level01() -> LevelData:
 	l.gate_hp = int(eco.get("gate_hp", 100))
 	l.wave_clear_gold = _to_int_array(eco.get("wave_clear_gold", []))
 
-	# 觉醒条
+	# 觉醒条 / 信标充能（同一套数据）
 	var awk: Dictionary = d.get("awakening", {})
 	var gain: Dictionary = awk.get("gain", {})
 	l.awakening_max = float(awk.get("max", 100.0))
@@ -268,7 +342,7 @@ static func level01() -> LevelData:
 	l.awakening_leak_gain = float(gain.get("on_enemy_leak", 2.0))
 	l.awakening_tower_destroyed_gain = float(gain.get("on_tower_destroyed", 5.0))
 
-	# 马格努斯：落位锚点（meta_v3）+ 三态显示高度（anim/_magnus_manifest.json）
+	# 马格努斯落位/显示高度（只有第一关使用）
 	if meta.has("magnus_anchor"):
 		l.magnus_anchor = Vector2(float(meta["magnus_anchor"][0]), float(meta["magnus_anchor"][1]))
 	var mm := magnus_manifest()
@@ -276,8 +350,7 @@ static func level01() -> LevelData:
 	l.magnus_stand_height = float(mm.get("stand", {}).get("display_height", 340.0))
 	l.magnus_rage_height = float(mm.get("rage", {}).get("display_height", 400.0))
 
-	# 波次（8 波，每组带 lane）
-	var enemy_map := enemies()
+	# 波次（每组带 lane → path_index）
 	var waves: Array[WaveData] = []
 	for wsrc in d.get("waves", []):
 		var w := WaveData.new()
@@ -292,11 +365,13 @@ static func level01() -> LevelData:
 			g.delay = float(gsrc.get("delay", 0.0))
 			var lane_name := String(gsrc.get("lane", "main"))
 			g.path_index = int(lane_index.get(lane_name, 0))
+			for ln in gsrc.get("lanes", []):
+				var idx := int(lane_index.get(String(ln), -1))
+				if idx >= 0:
+					g.path_indices.append(idx)
 			w.groups.append(g)
 		waves.append(w)
 	l.waves = waves
-
-	_level_cache = l
 	return l
 
 static func _to_int_array(arr: Array) -> Array[int]:

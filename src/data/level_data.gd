@@ -41,5 +41,10 @@ extends Resource
 @export var magnus_stand_height: float = 340.0
 @export var magnus_rage_height: float = 400.0
 
+# --- 关卡能力开关（第一关 true/true；第二关 false/false） ---
+@export var has_sanctuary: bool = true
+@export var has_magnus: bool = true
+@export var beacon_anchor: Vector2 = Vector2(1332, 560)   ## 第二关信标（水晶方尖碑）镜头焦点
+
 func lane_index(lane_name: String) -> int:
 	return lane_names.find(lane_name)

@@ -118,7 +118,7 @@ func _process(delta: float) -> void:
 func _spawn_enemy(g: WaveGroup) -> void:
 	if enemy_parent == null or paths.is_empty() or g.enemy == null:
 		return
-	var path_index := clampi(g.path_index, 0, paths.size() - 1)
+	var path_index := clampi(g.pick_path_index(), 0, paths.size() - 1)
 	Enemy.spawn(g.enemy, paths[path_index], g.hp_multiplier * GameSettings.enemy_hp_mult(), enemy_parent)
 
 func _count_alive() -> int:

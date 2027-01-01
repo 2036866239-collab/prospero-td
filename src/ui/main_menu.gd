@@ -44,12 +44,20 @@ func _ready() -> void:
 	vb.add_child(sub)
 
 	var start := Button.new()
-	start.text = "开始游戏"
+	start.text = "第一关 · 普罗斯佩罗之焚"
 	UiStyle.style_button(start, 24, "primary")
-	start.custom_minimum_size = Vector2(214, 54)
+	start.custom_minimum_size = Vector2(340, 54)
 	start.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	start.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/prologue.tscn"))
+	start.pressed.connect(_on_level_pressed.bind(LevelLoader.LEVEL01_ID))
 	vb.add_child(start)
+
+	var start2 := Button.new()
+	start2.text = "第二关 · 巫师之星：赤色流亡"
+	UiStyle.style_button(start2, 24, "primary")
+	start2.custom_minimum_size = Vector2(340, 54)
+	start2.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	start2.pressed.connect(_on_level_pressed.bind(LevelLoader.LEVEL02_ID))
+	vb.add_child(start2)
 
 	# 难度选择
 	var diff_row := HBoxContainer.new()
@@ -86,6 +94,10 @@ func _ready() -> void:
 	add_child(footer)
 	footer.position = Vector2(0, 720 - 29)
 	footer.size = Vector2(1280, 21)
+
+func _on_level_pressed(level_id: StringName) -> void:
+	LevelLoader.selected_level = level_id
+	get_tree().change_scene_to_file("res://scenes/prologue.tscn")
 
 func _add_volume_row(vb: VBoxContainer, title: String, initial: float, handler: Callable) -> void:
 	var row := HBoxContainer.new()
