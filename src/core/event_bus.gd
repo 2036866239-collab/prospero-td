@@ -60,3 +60,12 @@ signal reinforce_requested                     ## HUD 请求花金币立即补�
 signal next_wave_requested
 signal speed_requested(multiplier: float)
 signal deselect_requested
+
+# --- 可操控英雄（千子连长·阿里曼） ---
+signal hero_spawned(hero)
+signal hero_hp_changed(hp: float, max_hp: float)
+signal hero_state_changed(alive: bool, revive_left: float)
+signal hero_cd_changed(q_left: float, q_max: float, e_left: float, e_max: float)
+signal hero_selected(selected: bool)
+signal hero_mode_changed(mode: String)       ## "melee" 动力锯 / "ranged" 法球
+signal hero_skill_requested(skill: String)   ## "q" 灵能风暴 / "e" 相位跃迁

@@ -171,6 +171,8 @@ static func source_color(source) -> Color:
 		return (source as Projectile).fx_color
 	if source is Enemy:
 		return Color(1.0, 0.65, 0.55)
+	if source is HeroUnit:
+		return Color(0.38, 0.88, 1.0)
 	return GOLD_COLOR
 
 # ---------------------------------------------------------------- §6 事件

@@ -118,40 +118,38 @@
         160,
         160
       ],
-      "display_height": 140,
+      "display_height": 150,
       "frames": {
         "idle": 8,
-        "walk": 10,
+        "walk": 12,
+        "idle_ranged": 8,
+        "walk_ranged": 12,
         "attack": 8,
         "hurt": 4,
-        "death": 9,
-        "cast": 8
+        "cast": 8,
+        "death": 9
       },
       "fps": {
-        "idle": 8,
-        "walk": 12,
-        "attack": 12,
+        "idle": 6,
+        "walk": 9,
+        "idle_ranged": 6,
+        "walk_ranged": 9,
+        "attack": 10,
         "hurt": 15,
-        "death": 12,
-        "cast": 12
+        "cast": 10,
+        "death": 10
       },
       "anchor": "bottom_center",
       "facing": "right",
       "files": {
         "idle": "ts_captain_idle.png",
         "walk": "ts_captain_walk.png",
+        "idle_ranged": "ts_captain_idle_ranged.png",
+        "walk_ranged": "ts_captain_walk_ranged.png",
         "attack": "ts_captain_attack.png",
         "hurt": "ts_captain_hurt.png",
-        "death": "ts_captain_death.png",
-        "cast": "ts_captain_cast.png"
-      },
-      "counts": {
-        "idle": 8,
-        "walk": 10,
-        "attack": 8,
-        "hurt": 4,
-        "death": 9,
-        "cast": 8
+        "cast": "ts_captain_cast.png",
+        "death": "ts_captain_death.png"
       }
     }
   }

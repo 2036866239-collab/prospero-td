@@ -4,8 +4,8 @@ extends Node
 
 enum Difficulty { EASY, NORMAL, HARD }
 const DIFFICULTY_NAMES := ["简单", "普通", "困难"]
-const ENEMY_HP_MULT := [0.85, 1.0, 1.2]
-const LEAK_DAMAGE_MULT := [0.75, 1.0, 1.3]
+const ENEMY_HP_MULT := [1.0, 1.15, 1.35]
+const LEAK_DAMAGE_MULT := [0.85, 1.0, 1.25]
 const SETTINGS_PATH := "user://settings.cfg"
 const SECTION := "settings"
 

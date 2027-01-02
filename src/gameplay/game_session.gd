@@ -35,6 +35,7 @@ var wave_director: WaveDirector
 var build_system: BuildSystem
 var sanctuary: Sanctuary
 var hud: Hud
+var hero: HeroUnit
 
 var paths: Array[Path2D] = []
 var slots: Array[TowerSlot] = []
@@ -129,10 +130,19 @@ func _ready() -> void:
 	hud.name = "Hud"
 	add_child(hud)
 
+	hero = HeroUnit.new()
+	hero.name = "Hero"
+	world_root.add_child(hero)
+	var hero_anchor := Vector2(1660.0, 640.0)
+	if LevelLoader.current_level_id() == LevelLoader.LEVEL02_ID:
+		hero_anchor = Vector2(level.beacon_anchor.x, level.beacon_anchor.y + 300.0)
+	hero.setup(hero_anchor, fx_root)
+
 	economy.setup(level.starting_gold, level.gate_hp)
 
 	# 连接 EventBus（全局单例）必须用成员方法，节点释放时 Godot 自动断开；不要用捕获 self 的 lambda
 	EventBus.next_wave_requested.connect(_on_next_wave_requested)
+	EventBus.hero_skill_requested.connect(_on_hero_skill_requested)
 	EventBus.speed_requested.connect(_on_speed_requested)
 	EventBus.victory.connect(_on_victory)
 	EventBus.defeat.connect(_on_defeat)
@@ -148,12 +158,27 @@ func _ready() -> void:
 
 	AudioManager.play_music(AudioManager.BGM_PATH)
 
+	var cmd_args := OS.get_cmdline_user_args()
+	if LevelLoader.current_level_id() == LevelLoader.LEVEL01_ID \
+			and not ("--autotest" in cmd_args or "--uitest" in cmd_args or "--cutscene" in cmd_args):
+		_start_opening_dialogue()
+
 	if "--autotest" in OS.get_cmdline_user_args():
 		_start_autotest()
 	elif "--cutscene" in OS.get_cmdline_user_args():
 		_cutscene_preview()
 	elif "--uitest" in OS.get_cmdline_user_args():
 		_uitest()
+
+func _start_opening_dialogue() -> void:
+	var dlg := OpeningDialogue.new()
+	dlg.name = "OpeningDialogue"
+	add_child(dlg)
+	get_tree().paused = true
+	dlg.finished.connect(_on_opening_dialogue_finished)
+
+func _on_opening_dialogue_finished() -> void:
+	get_tree().paused = false
 
 func _exit_tree() -> void:
 	HitStop.reset()
@@ -324,17 +349,51 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event is InputEventMouseButton and event.pressed:
 		var mb := event as InputEventMouseButton
+		var world := get_canvas_transform().affine_inverse() * mb.position
 		if mb.button_index == MOUSE_BUTTON_LEFT:
-			_handle_left_click(get_canvas_transform().affine_inverse() * mb.position)
+			if hero != null and hero.hit_test(world):
+				EventBus.deselect_requested.emit()
+				hero.set_selected(true)
+				return
+			_handle_left_click(world)
 		elif mb.button_index == MOUSE_BUTTON_RIGHT:
 			EventBus.deselect_requested.emit()
 			if sanctuary != null:
 				sanctuary.cancel_preview()
+			if hero != null and hero.alive and hero.selected:
+				var e := _pick_enemy(world)
+				if e != null:
+					hero.attack_target(e)
+				else:
+					hero.set_move_target(world)
 	elif event is InputEventKey and event.pressed and not event.echo:
-		if (event as InputEventKey).keycode == KEY_ESCAPE:
+		var key := (event as InputEventKey).keycode
+		if key == KEY_ESCAPE:
 			EventBus.deselect_requested.emit()
 			if sanctuary != null:
 				sanctuary.cancel_preview()
+			if hero != null:
+				hero.set_selected(false)
+		elif hero != null and hero.alive:
+			if key == KEY_Q:
+				hero.cast_q(get_global_mouse_position())
+			elif key == KEY_E:
+				hero.cast_e(get_global_mouse_position())
+			elif key == KEY_1:
+				EventBus.deselect_requested.emit()
+				hero.set_selected(true)
+			elif key == KEY_2:
+				hero.toggle_mode()
+
+func _on_hero_skill_requested(skill: String) -> void:
+	if hero == null or not hero.alive:
+		return
+	if skill == "q":
+		hero.cast_q(get_global_mouse_position())
+	elif skill == "e":
+		hero.cast_e(get_global_mouse_position())
+	elif skill == "mode":
+		hero.toggle_mode()
 
 func _handle_left_click(pos: Vector2) -> void:
 	# 1) 圣所就绪时，点敌人选定目标，再点一次确认释放光柱
@@ -360,6 +419,8 @@ func _handle_left_click(pos: Vector2) -> void:
 		return
 	if sanctuary != null:
 		sanctuary.cancel_preview()
+	if hero != null:
+		hero.set_selected(false)
 	EventBus.ground_clicked.emit()
 
 func _pick_enemy(pos: Vector2) -> Enemy:

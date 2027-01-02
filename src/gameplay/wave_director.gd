@@ -83,8 +83,12 @@ func start_next_wave() -> void:
 	for g in w.groups:
 		if g.enemy == null or g.count <= 0:
 			continue
+		var lane_plan := g.build_lane_plan(g.count)
 		for i in g.count:
-			_spawn_queue.append({"t": g.delay + i * g.interval, "group": g})
+			var entry := {"t": g.delay + i * g.interval, "group": g}
+			if i < lane_plan.size():
+				entry["path_index"] = lane_plan[i]
+			_spawn_queue.append(entry)
 	_spawn_queue.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["t"]) < float(b["t"]))
 	_spawn_elapsed = 0.0
 	state = State.ACTIVE
@@ -111,14 +115,15 @@ func _process(delta: float) -> void:
 			_spawn_elapsed += delta
 			while not _spawn_queue.is_empty() and float(_spawn_queue[0]["t"]) <= _spawn_elapsed:
 				var entry: Dictionary = _spawn_queue.pop_front()
-				_spawn_enemy(entry["group"])
+				_spawn_enemy(entry)
 			if _spawn_queue.is_empty() and _count_alive() == 0:
 				_complete_wave()
 
-func _spawn_enemy(g: WaveGroup) -> void:
+func _spawn_enemy(entry: Dictionary) -> void:
+	var g: WaveGroup = entry["group"]
 	if enemy_parent == null or paths.is_empty() or g.enemy == null:
 		return
-	var path_index := clampi(g.pick_path_index(), 0, paths.size() - 1)
+	var path_index := clampi(int(entry.get("path_index", g.pick_path_index())), 0, paths.size() - 1)
 	Enemy.spawn(g.enemy, paths[path_index], g.hp_multiplier * GameSettings.enemy_hp_mult(), enemy_parent)
 
 func _count_alive() -> int:

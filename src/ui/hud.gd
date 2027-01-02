@@ -253,6 +253,16 @@ var _timeline_panel: PanelContainer
 var _timeline: WaveTimeline
 var _timeline_status: Label
 
+var _hero_panel: PanelContainer
+var _hero_portrait: TextureRect
+var _hero_hp_bar: ProgressBar
+var _hero_status_label: Label
+var _hero_q_button: Button
+var _hero_e_button: Button
+var _hero_mode_button: Button
+var _hero_q_cd_label: Label
+var _hero_e_cd_label: Label
+
 var _hint_panel: PanelContainer
 var _toast_panel: PanelContainer
 var _toast_label: Label
@@ -319,6 +329,7 @@ func _ready() -> void:
 	_build_toast()
 	_build_build_bar()
 	_build_timeline()
+	_build_hero_panel()
 	_build_tower_panel()
 	_build_flash()
 	_build_boss_bar()
@@ -551,8 +562,91 @@ func _build_timeline() -> void:
 	_timeline.custom_minimum_size = Vector2(636, 44)
 	vb.add_child(_timeline)
 	_timeline_panel.reset_size()
-	# 与右侧建造栏顶边对齐，占满底部 HUD 带左半边
 	_timeline_panel.position = Vector2(11, VIEW_SIZE.y - _build_bar.size.y - 11)
+	# 波次进度已由顶部中央面板显示，底部时间轴重复且遮挡视野 → 隐藏（保留对象供波次状态逻辑）
+	_timeline_panel.visible = false
+
+func _build_hero_panel() -> void:
+	_hero_panel = UiStyle.make_panel(7)
+	_root.add_child(_hero_panel)
+	var hb := HBoxContainer.new()
+	hb.add_theme_constant_override("separation", 8)
+	_hero_panel.add_child(hb)
+
+	_hero_portrait = TextureRect.new()
+	_hero_portrait.texture = load("res://assets/original/ui/hero_portrait.png")
+	_hero_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_hero_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	_hero_portrait.custom_minimum_size = Vector2(66, 66)
+	_hero_portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hb.add_child(_hero_portrait)
+
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 3)
+	hb.add_child(vb)
+
+	_hero_status_label = UiStyle.make_label("千子连长 · 阿里曼", 13, UiStyle.GOLD)
+	vb.add_child(_hero_status_label)
+
+	_hero_hp_bar = ProgressBar.new()
+	_hero_hp_bar.max_value = 260.0
+	_hero_hp_bar.value = 260.0
+	_hero_hp_bar.show_percentage = false
+	_hero_hp_bar.custom_minimum_size = Vector2(164, 12)
+	vb.add_child(_hero_hp_bar)
+
+	var skills := HBoxContainer.new()
+	skills.add_theme_constant_override("separation", 6)
+	vb.add_child(skills)
+
+	_hero_q_button = _make_hero_skill_button("Q", "res://assets/original/ui/hero_skill_q.png", "灵能风暴（12s）：鼠标处范围爆发 85 伤害")
+	skills.add_child(_hero_q_button)
+	_hero_q_cd_label = _hero_q_button.get_meta("cd_label")
+	_hero_q_button.pressed.connect(func(): EventBus.hero_skill_requested.emit("q"))
+
+	_hero_e_button = _make_hero_skill_button("E", "res://assets/original/ui/hero_skill_e.png", "相位跃迁（15s）：向鼠标瞬移最多 340 像素")
+	skills.add_child(_hero_e_button)
+	_hero_e_cd_label = _hero_e_button.get_meta("cd_label")
+	_hero_e_button.pressed.connect(func(): EventBus.hero_skill_requested.emit("e"))
+
+	_hero_mode_button = Button.new()
+	_hero_mode_button.custom_minimum_size = Vector2(64, 34)
+	UiStyle.style_button(_hero_mode_button, 12)
+	_hero_mode_button.text = "近战"
+	_hero_mode_button.tooltip_text = "切换战斗模式（快捷键 2）：近战动力锯 / 远程法球"
+	_hero_mode_button.pressed.connect(func(): EventBus.hero_skill_requested.emit("mode"))
+	skills.add_child(_hero_mode_button)
+
+	var tip := UiStyle.make_label("左键选中 · 右键移动/集火 · Q/E 技能 · 2 切换模式", 11, UiStyle.PARCHMENT)
+	vb.add_child(tip)
+
+	_hero_panel.reset_size()
+	# 贴底部 HUD 带左下角，与右侧建造栏底边对齐，不再堆叠遮挡地图
+	_hero_panel.position = Vector2(11, VIEW_SIZE.y - _hero_panel.size.y - 11)
+
+func _make_hero_skill_button(key: String, icon_path: String, tooltip: String) -> Button:
+	var b := Button.new()
+	b.custom_minimum_size = Vector2(54, 34)
+	UiStyle.style_button(b, 11)
+	b.tooltip_text = tooltip
+	var wrapper := Control.new()
+	wrapper.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(wrapper)
+	wrapper.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var icon := TextureRect.new()
+	icon.texture = load(icon_path)
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icon.custom_minimum_size = Vector2(28, 28)
+	icon.position = Vector2(3, 3)
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	wrapper.add_child(icon)
+	var cd := UiStyle.make_label(key, 14, UiStyle.GOLD)
+	cd.position = Vector2(33, 7)
+	cd.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	wrapper.add_child(cd)
+	b.set_meta("cd_label", cd)
+	return b
 
 func _make_tower_card(td: TowerData) -> Button:
 	var b := Button.new()
@@ -763,6 +857,11 @@ func _connect_events() -> void:
 	EventBus.coin_fly_finished.connect(_on_coin_fly_finished)
 	EventBus.victory.connect(_on_victory)
 	EventBus.defeat.connect(_on_defeat)
+	EventBus.hero_hp_changed.connect(_on_hero_hp_changed)
+	EventBus.hero_state_changed.connect(_on_hero_state_changed)
+	EventBus.hero_cd_changed.connect(_on_hero_cd_changed)
+	EventBus.hero_selected.connect(_on_hero_selected)
+	EventBus.hero_mode_changed.connect(_on_hero_mode_changed)
 
 ## 让所有容器（PanelContainer/BoxContainer 等）不拦截鼠标：只有按钮与结算遮罩拦截，
 ## 这样面板下面的塔位也能点（避免"死塔位"）。
@@ -774,7 +873,7 @@ func _make_containers_click_through(n: Node) -> void:
 
 ## 隐藏所有对局内 HUD（高潮演出 / 结算时用，只留字幕与结算浮层）
 func _set_gameplay_hud_visible(show_hud: bool) -> void:
-	for p in [_panel_tl, _panel_tc, _panel_tr, _hint_panel, _timeline_panel]:
+	for p in [_panel_tl, _panel_tc, _panel_tr, _hint_panel, _timeline_panel, _hero_panel]:
 		if p != null:
 			p.visible = show_hud
 	if not show_hud:
@@ -1266,3 +1365,39 @@ func _fmt_num(v: float) -> String:
 	if is_equal_approx(v, round(v)):
 		return str(int(round(v)))
 	return "%.1f" % v
+
+# ---------------------------------------------------------------- 英雄面板
+
+func _on_hero_hp_changed(hp: float, max_hp: float) -> void:
+	if _hero_hp_bar == null:
+		return
+	_hero_hp_bar.max_value = maxf(max_hp, 1.0)
+	_hero_hp_bar.value = clampf(hp, 0.0, max_hp)
+
+func _on_hero_state_changed(alive: bool, revive_left: float) -> void:
+	if _hero_status_label == null:
+		return
+	_hero_status_label.text = "千子连长 · 阿里曼" if alive else "阵亡 · %ds 后复出" % int(ceil(revive_left))
+	_hero_q_button.disabled = not alive
+	_hero_e_button.disabled = not alive
+	_hero_mode_button.disabled = not alive
+	_hero_portrait.modulate = Color.WHITE if alive else Color(0.45, 0.45, 0.48)
+
+func _on_hero_cd_changed(q_left: float, q_max: float, e_left: float, e_max: float) -> void:
+	if _hero_q_cd_label == null:
+		return
+	_hero_q_cd_label.text = "Q" if q_left <= 0.0 else "%d" % int(ceil(q_left))
+	_hero_e_cd_label.text = "E" if e_left <= 0.0 else "%d" % int(ceil(e_left))
+	var alive := _hero_status_label.text.begins_with("千子")
+	_hero_q_button.disabled = (not alive) or q_left > 0.0
+	_hero_e_button.disabled = (not alive) or e_left > 0.0
+
+func _on_hero_selected(selected: bool) -> void:
+	if _hero_portrait == null:
+		return
+	_hero_portrait.modulate = Color(1.15, 1.15, 1.15) if selected else Color.WHITE
+
+func _on_hero_mode_changed(mode: String) -> void:
+	if _hero_mode_button == null:
+		return
+	_hero_mode_button.text = "近战" if mode == "melee" else "远程"

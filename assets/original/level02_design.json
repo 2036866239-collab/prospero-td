@@ -192,14 +192,17 @@
     {
       "wave": 1,
       "name": "恶魔试探",
-      "teach": "造第一座塔：敌人沿西弧绕过来",
+      "teach": "造第一座塔：敌人会随机走左、右两弧",
       "groups": [
         {
-          "lane": "west",
           "enemy": "blue_horror",
           "count": 7,
           "interval": 1.9,
-          "delay": 1.0
+          "delay": 1.0,
+          "lanes": [
+            "west",
+            "east"
+          ]
         }
       ]
     },
@@ -209,18 +212,24 @@
       "teach": "粉惧妖死后裂成 2 只蓝惧妖：用溅射清群",
       "groups": [
         {
-          "lane": "west",
           "enemy": "pink_horror",
           "count": 3,
           "interval": 3.6,
-          "delay": 0.0
+          "delay": 0.0,
+          "lanes": [
+            "west",
+            "east"
+          ]
         },
         {
-          "lane": "west",
           "enemy": "blue_horror",
           "count": 6,
           "interval": 1.5,
-          "delay": 8.0
+          "delay": 8.0,
+          "lanes": [
+            "west",
+            "east"
+          ]
         }
       ]
     },
@@ -230,61 +239,82 @@
       "teach": "尖啸者会飞、无视兵营，高速直扑信标",
       "groups": [
         {
-          "lane": "west",
           "enemy": "screamer",
           "count": 4,
           "interval": 2.4,
-          "delay": 0.0
+          "delay": 0.0,
+          "lanes": [
+            "west",
+            "east"
+          ]
         },
         {
-          "lane": "west",
           "enemy": "blue_horror",
           "count": 7,
           "interval": 1.2,
-          "delay": 5.0
+          "delay": 5.0,
+          "lanes": [
+            "west",
+            "east"
+          ]
         },
         {
-          "lane": "west",
           "enemy": "pink_horror",
           "count": 2,
           "interval": 3.4,
-          "delay": 13.0
+          "delay": 13.0,
+          "lanes": [
+            "west",
+            "east"
+          ]
         }
       ]
     },
     {
       "wave": 4,
-      "name": "东侧裂隙",
-      "teach": "第二入口开启：东弧 + 共享塔位",
-      "unlock_lane": "east",
+      "name": "裂隙涌流",
+      "teach": "敌潮加剧：两条弧线都要布防，别只守一边",
+      "unlock_lane": "",
       "groups": [
         {
-          "lane": "east",
           "enemy": "blue_horror",
           "count": 8,
           "interval": 1.2,
-          "delay": 0.0
+          "delay": 0.0,
+          "lanes": [
+            "west",
+            "east"
+          ]
         },
         {
-          "lane": "east",
           "enemy": "pink_horror",
           "count": 3,
           "interval": 3.0,
-          "delay": 8.0
+          "delay": 8.0,
+          "lanes": [
+            "west",
+            "east"
+          ]
         },
         {
-          "lane": "west",
           "enemy": "blue_horror",
           "count": 6,
           "interval": 1.4,
-          "delay": 3.0
+          "delay": 3.0,
+          "lanes": [
+            "west",
+            "east"
+          ]
         },
         {
-          "lane": "east",
           "enemy": "screamer",
           "count": 3,
           "interval": 2.4,
-          "delay": 16.0
+          "delay": 16.0,
+          "lanes": [
+            "west",
+            "east"
+          ]
         }
       ]
     },
@@ -294,25 +324,34 @@
       "teach": "混沌卵重甲：用灵能（能量）伤害破甲",
       "groups": [
         {
-          "lane": "west",
           "enemy": "chaos_spawn",
           "count": 1,
           "interval": 1.0,
-          "delay": 0.0
+          "delay": 0.0,
+          "lanes": [
+            "west",
+            "east"
+          ]
         },
         {
-          "lane": "west",
           "enemy": "blue_horror",
           "count": 8,
           "interval": 1.0,
-          "delay": 3.0
+          "delay": 3.0,
+          "lanes": [
+            "west",
+            "east"
+          ]
         },
         {
-          "lane": "east",
           "enemy": "pink_horror",
           "count": 3,
           "interval": 2.8,
-          "delay": 6.0
+          "delay": 6.0,
+          "lanes": [
+            "west",
+            "east"
+          ]
         }
       ]
     },
@@ -322,32 +361,44 @@
       "teach": "火焰妖会飞，悬停喷火让塔攻速 -25%，优先点掉",
       "groups": [
         {
-          "lane": "west",
           "enemy": "flamer_of_tzeentch",
           "count": 4,
           "interval": 2.8,
-          "delay": 0.0
+          "delay": 0.0,
+          "lanes": [
+            "west",
+            "east"
+          ]
         },
         {
-          "lane": "east",
           "enemy": "blue_horror",
           "count": 12,
           "interval": 0.8,
-          "delay": 4.0
+          "delay": 4.0,
+          "lanes": [
+            "west",
+            "east"
+          ]
         },
         {
-          "lane": "west",
           "enemy": "chaos_spawn",
           "count": 1,
           "interval": 1.0,
-          "delay": 8.0
+          "delay": 8.0,
+          "lanes": [
+            "west",
+            "east"
+          ]
         },
         {
-          "lane": "east",
           "enemy": "screamer",
           "count": 6,
           "interval": 1.6,
-          "delay": 8.0
+          "delay": 8.0,
+          "lanes": [
+            "west",
+            "east"
+          ]
         }
       ]
     },
@@ -357,39 +408,54 @@
       "teach": "太空野狼追上来了：血爪 + 灰猎手远程对射",
       "groups": [
         {
-          "lane": "west",
           "enemy": "blood_claw",
           "count": 12,
           "interval": 1.0,
-          "delay": 0.0
+          "delay": 0.0,
+          "lanes": [
+            "west",
+            "east"
+          ]
         },
         {
-          "lane": "east",
           "enemy": "grey_hunter",
           "count": 5,
           "interval": 2.0,
-          "delay": 6.0
+          "delay": 6.0,
+          "lanes": [
+            "west",
+            "east"
+          ]
         },
         {
-          "lane": "east",
           "enemy": "blue_horror",
           "count": 10,
           "interval": 0.9,
-          "delay": 2.0
+          "delay": 2.0,
+          "lanes": [
+            "west",
+            "east"
+          ]
         },
         {
-          "lane": "west",
           "enemy": "pink_horror",
           "count": 5,
           "interval": 2.4,
-          "delay": 10.0
+          "delay": 10.0,
+          "lanes": [
+            "west",
+            "east"
+          ]
         },
         {
-          "lane": "west",
           "enemy": "chaos_spawn",
           "count": 2,
           "interval": 4.6,
-          "delay": 14.0
+          "delay": 14.0,
+          "lanes": [
+            "west",
+            "east"
+          ]
         }
       ]
     },
@@ -466,46 +532,64 @@
       "teach": "雷狼骑手冲锋穿过兵营：用减速和高伤塔点杀",
       "groups": [
         {
-          "lane": "west",
           "enemy": "thunderwolf",
           "count": 6,
           "interval": 1.8,
-          "delay": 0.0
+          "delay": 0.0,
+          "lanes": [
+            "west",
+            "east"
+          ]
         },
         {
-          "lane": "east",
           "enemy": "chaos_spawn",
           "count": 2,
           "interval": 3.6,
-          "delay": 3.0
+          "delay": 3.0,
+          "lanes": [
+            "west",
+            "east"
+          ]
         },
         {
-          "lane": "east",
           "enemy": "blue_horror",
           "count": 14,
           "interval": 0.65,
-          "delay": 5.0
+          "delay": 5.0,
+          "lanes": [
+            "west",
+            "east"
+          ]
         },
         {
-          "lane": "west",
           "enemy": "grey_hunter",
           "count": 6,
           "interval": 1.8,
-          "delay": 10.0
+          "delay": 10.0,
+          "lanes": [
+            "west",
+            "east"
+          ]
         },
         {
-          "lane": "east",
           "enemy": "flamer_of_tzeentch",
           "count": 4,
           "interval": 2.6,
-          "delay": 12.0
+          "delay": 12.0,
+          "lanes": [
+            "west",
+            "east"
+          ]
         },
         {
-          "lane": "west",
           "enemy": "chaos_spawn",
           "count": 1,
           "interval": 1.0,
-          "delay": 16.0
+          "delay": 16.0,
+          "lanes": [
+            "west",
+            "east"
+          ]
         }
       ]
     },
@@ -515,46 +599,64 @@
       "teach": "双路混沌卵：灵能 AOE 与奥术方尖碑点杀",
       "groups": [
         {
-          "lane": "west",
           "enemy": "chaos_spawn",
           "count": 4,
           "interval": 2.8,
-          "delay": 0.0
+          "delay": 0.0,
+          "lanes": [
+            "west",
+            "east"
+          ]
         },
         {
-          "lane": "west",
           "enemy": "pink_horror",
           "count": 8,
           "interval": 2.0,
-          "delay": 4.0
+          "delay": 4.0,
+          "lanes": [
+            "west",
+            "east"
+          ]
         },
         {
-          "lane": "east",
           "enemy": "chaos_spawn",
           "count": 3,
           "interval": 3.0,
-          "delay": 5.0
+          "delay": 5.0,
+          "lanes": [
+            "west",
+            "east"
+          ]
         },
         {
-          "lane": "east",
           "enemy": "blue_horror",
           "count": 14,
           "interval": 0.65,
-          "delay": 8.0
+          "delay": 8.0,
+          "lanes": [
+            "west",
+            "east"
+          ]
         },
         {
-          "lane": "west",
           "enemy": "screamer",
           "count": 7,
           "interval": 1.5,
-          "delay": 12.0
+          "delay": 12.0,
+          "lanes": [
+            "west",
+            "east"
+          ]
         },
         {
-          "lane": "east",
           "enemy": "thunderwolf",
           "count": 6,
           "interval": 1.7,
-          "delay": 14.0
+          "delay": 14.0,
+          "lanes": [
+            "west",
+            "east"
+          ]
         }
       ]
     },
@@ -564,53 +666,74 @@
       "teach": "飞行与地面混编：兵营拦地面，塔清空中",
       "groups": [
         {
-          "lane": "west",
           "enemy": "screamer",
           "count": 8,
           "interval": 1.3,
-          "delay": 0.0
+          "delay": 0.0,
+          "lanes": [
+            "west",
+            "east"
+          ]
         },
         {
-          "lane": "east",
           "enemy": "flamer_of_tzeentch",
           "count": 5,
           "interval": 2.2,
-          "delay": 3.0
+          "delay": 3.0,
+          "lanes": [
+            "west",
+            "east"
+          ]
         },
         {
-          "lane": "west",
           "enemy": "blood_claw",
           "count": 14,
           "interval": 0.75,
-          "delay": 6.0
+          "delay": 6.0,
+          "lanes": [
+            "west",
+            "east"
+          ]
         },
         {
-          "lane": "east",
           "enemy": "thunderwolf",
           "count": 6,
           "interval": 1.7,
-          "delay": 8.0
+          "delay": 8.0,
+          "lanes": [
+            "west",
+            "east"
+          ]
         },
         {
-          "lane": "east",
           "enemy": "pink_horror",
           "count": 7,
           "interval": 1.9,
-          "delay": 12.0
+          "delay": 12.0,
+          "lanes": [
+            "west",
+            "east"
+          ]
         },
         {
-          "lane": "west",
           "enemy": "chaos_spawn",
           "count": 6,
           "interval": 2.6,
-          "delay": 12.0
+          "delay": 12.0,
+          "lanes": [
+            "west",
+            "east"
+          ]
         },
         {
-          "lane": "east",
           "enemy": "chaos_spawn",
           "count": 5,
           "interval": 3.0,
-          "delay": 16.0
+          "delay": 16.0,
+          "lanes": [
+            "west",
+            "east"
+          ]
         }
       ]
     },
@@ -620,81 +743,114 @@
       "teach": "撑住最后一波：清空即点亮信标",
       "groups": [
         {
-          "lane": "west",
           "enemy": "chaos_spawn",
           "count": 11,
           "interval": 2.0,
-          "delay": 0.0
+          "delay": 0.0,
+          "lanes": [
+            "west",
+            "east"
+          ]
         },
         {
-          "lane": "east",
           "enemy": "chaos_spawn",
           "count": 11,
           "interval": 2.0,
-          "delay": 4.0
+          "delay": 4.0,
+          "lanes": [
+            "west",
+            "east"
+          ]
         },
         {
-          "lane": "west",
           "enemy": "flamer_of_tzeentch",
           "count": 6,
           "interval": 2.2,
-          "delay": 0.0
+          "delay": 0.0,
+          "lanes": [
+            "west",
+            "east"
+          ]
         },
         {
-          "lane": "east",
           "enemy": "screamer",
           "count": 14,
           "interval": 1.0,
-          "delay": 2.0
+          "delay": 2.0,
+          "lanes": [
+            "west",
+            "east"
+          ]
         },
         {
-          "lane": "west",
           "enemy": "pink_horror",
           "count": 8,
           "interval": 1.8,
-          "delay": 6.0
+          "delay": 6.0,
+          "lanes": [
+            "west",
+            "east"
+          ]
         },
         {
-          "lane": "east",
           "enemy": "blue_horror",
           "count": 18,
           "interval": 0.5,
-          "delay": 6.0
+          "delay": 6.0,
+          "lanes": [
+            "west",
+            "east"
+          ]
         },
         {
-          "lane": "west",
           "enemy": "blue_horror",
           "count": 16,
           "interval": 0.6,
-          "delay": 10.0
+          "delay": 10.0,
+          "lanes": [
+            "west",
+            "east"
+          ]
         },
         {
-          "lane": "east",
           "enemy": "thunderwolf",
           "count": 10,
           "interval": 1.4,
-          "delay": 12.0
+          "delay": 12.0,
+          "lanes": [
+            "west",
+            "east"
+          ]
         },
         {
-          "lane": "west",
           "enemy": "grey_hunter",
           "count": 6,
           "interval": 1.8,
-          "delay": 8.0
+          "delay": 8.0,
+          "lanes": [
+            "west",
+            "east"
+          ]
         },
         {
-          "lane": "east",
           "enemy": "blood_claw",
           "count": 16,
           "interval": 0.7,
-          "delay": 16.0
+          "delay": 16.0,
+          "lanes": [
+            "west",
+            "east"
+          ]
         },
         {
-          "lane": "west",
           "enemy": "thunderwolf",
           "count": 6,
           "interval": 1.8,
-          "delay": 20.0
+          "delay": 20.0,
+          "lanes": [
+            "west",
+            "east"
+          ]
         }
       ]
     }
